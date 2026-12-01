@@ -1,5 +1,5 @@
 {
-  "name": "tidemark-backend",
+  "name": "tidemark-api",
   "version": "0.0.1",
   "description": "NestJS + Prisma API starter with a layered architecture and a published OpenAPI contract.",
   "author": "",
