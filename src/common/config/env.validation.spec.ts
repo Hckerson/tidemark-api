@@ -6,6 +6,8 @@ import {
 } from '@common/enums/observability';
 import { DEFAULT_THROTTLE_LIMIT } from '@common/enums/cache';
 
+const KEY = Buffer.alloc(32, 1).toString('base64');
+
 const complete = {
     DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/app',
     JWT_PRIVATE_KEY: 'private',
@@ -50,6 +52,7 @@ describe('environment validation', () => {
             PORT: '8080',
             ADMIN_PORT: '9090',
             NODE_ENV: 'production',
+            CREDENTIALS_KEY: KEY,
             REDIS_URL: 'redis://localhost:6379',
             THROTTLE_LIMIT: '250',
             OTEL_SERVICE_NAME: 'custom-api',
@@ -89,5 +92,23 @@ describe('environment validation', () => {
                 OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'not-a-url',
             }),
         ).toThrow(/OTEL_EXPORTER_OTLP_TRACES_ENDPOINT/);
+    });
+
+    it('requires a credentials key and refuses the sandbox connector in production', () => {
+        const production = { ...complete, NODE_ENV: 'production' };
+        expect(() => validateEnv(production)).toThrow(/CREDENTIALS_KEY/);
+        expect(() =>
+            validateEnv({
+                ...production,
+                CREDENTIALS_KEY: KEY,
+                CONNECTORS_SANDBOX: 'true',
+            }),
+        ).toThrow(/CONNECTORS_SANDBOX/);
+    });
+
+    it('rejects a credentials key that is not 32 bytes of base64', () => {
+        expect(() =>
+            validateEnv({ ...complete, CREDENTIALS_KEY: 'short' }),
+        ).toThrow(/CREDENTIALS_KEY/);
     });
 });

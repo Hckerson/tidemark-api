@@ -1,4 +1,6 @@
 import { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { CSV_CONTENT_TYPE, CSV_MAX_BYTES } from '@common/enums/connections';
 import { ConfigService } from '@nestjs/config';
 import { API_PREFIX } from './openapi';
 import {
@@ -20,6 +22,10 @@ export const configureApp = (app: INestApplication): void => {
     app.use(requestIdMiddleware);
     app.use(createMetricsMiddleware(metrics));
     app.setGlobalPrefix(API_PREFIX);
+    (app as NestExpressApplication).useBodyParser('text', {
+        type: CSV_CONTENT_TYPE,
+        limit: CSV_MAX_BYTES,
+    });
 
     app.enableCors({
         origin: config.getOrThrow<string>('FRONTEND_URL'),

@@ -6,6 +6,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from '@core/auth/auth.module';
 import { UsersModule } from '@core/users/users.module';
+import { WorkspacesModule } from '@core/workspaces/workspaces.module';
+import { ConnectionsModule } from '@core/connections/connections.module';
 import { StatsModule } from '@core/stats/stats.module';
 import { HealthModule } from '@core/health/health.module';
 import { RepoModule } from '@common/repos/repo.module';
@@ -47,6 +49,9 @@ import { validateEnv } from '@common/config/env.validation';
         RepoModule,
         AuthModule,
         UsersModule,
+        // Before WorkspacesModule so GET /workspaces/health is routed ahead of /workspaces/:slug
+        ConnectionsModule,
+        WorkspacesModule,
         HealthModule,
         StatsModule,
     ],

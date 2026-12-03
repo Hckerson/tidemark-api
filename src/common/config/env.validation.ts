@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { DEFAULT_FRONTEND_URL, DEFAULT_PORT, NodeEnv } from '@common/enums/env';
+import {
+    CREDENTIALS_KEY_BASE64_LENGTH,
+    DEFAULT_API_PUBLIC_URL,
+    DEFAULT_CREDENTIALS_KEY_ID,
+    DEFAULT_FRONTEND_URL,
+    DEFAULT_PORT,
+    NodeEnv,
+} from '@common/enums/env';
 import {
     DEFAULT_ADMIN_PORT,
     DEFAULT_SERVICE_NAME,
@@ -45,7 +52,43 @@ const envSchema = z
             blankAsAbsent,
             z.url().optional(),
         ),
+        API_PUBLIC_URL: z.preprocess(
+            blankAsAbsent,
+            z.url().default(DEFAULT_API_PUBLIC_URL),
+        ),
+        CREDENTIALS_KEY: z.preprocess(
+            blankAsAbsent,
+            z.base64().length(CREDENTIALS_KEY_BASE64_LENGTH).optional(),
+        ),
+        CREDENTIALS_KEY_ID: z.preprocess(
+            blankAsAbsent,
+            z.string().min(1).default(DEFAULT_CREDENTIALS_KEY_ID),
+        ),
+        CREDENTIALS_RETIRED_KEYS: z.preprocess(
+            blankAsAbsent,
+            z.string().optional(),
+        ),
+        CONNECTORS_SANDBOX: z.preprocess(
+            blankAsAbsent,
+            z.stringbool().default(false),
+        ),
     })
+    .refine(
+        (data) =>
+            data.NODE_ENV !== NodeEnv.PRODUCTION || !data.CONNECTORS_SANDBOX,
+        {
+            path: ['CONNECTORS_SANDBOX'],
+            message: 'The sandbox connector is refused in production',
+        },
+    )
+    .refine(
+        (data) =>
+            data.NODE_ENV !== NodeEnv.PRODUCTION || !!data.CREDENTIALS_KEY,
+        {
+            path: ['CREDENTIALS_KEY'],
+            message: 'CREDENTIALS_KEY is required in production',
+        },
+    )
     .refine((data) => data.ADMIN_PORT !== data.PORT, {
         path: ['ADMIN_PORT'],
         message: 'ADMIN_PORT must differ from PORT',

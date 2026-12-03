@@ -146,6 +146,29 @@
                 ]
             }
         },
+        "/api/auth/logout-all": {
+            "post": {
+                "operationId": "AuthController_logoutEverywhere",
+                "parameters": [],
+                "responses": {
+                    "204": {
+                        "description": "Every session ended"
+                    },
+                    "401": {
+                        "description": "Missing, invalid or revoked token"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Sign out every session of the caller",
+                "tags": [
+                    "auth"
+                ]
+            }
+        },
         "/api/auth/logout": {
             "post": {
                 "operationId": "AuthController_logout",
@@ -185,7 +208,29 @@
                 },
                 "responses": {
                     "202": {
-                        "description": "Accepted"
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AcceptedDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests"
@@ -303,13 +348,93 @@
                 ]
             }
         },
+        "/api/auth/verify-email/address": {
+            "patch": {
+                "operationId": "EmailVerificationController_changeAddress",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChangeEmailDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AuthResponseDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Only an email that is not verified yet can be corrected here"
+                    },
+                    "429": {
+                        "description": "Too many requests"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Correct a mistyped email before it is verified; sends a new link and returns a fresh session",
+                "tags": [
+                    "auth"
+                ]
+            }
+        },
         "/api/auth/verify-email/resend": {
             "post": {
                 "operationId": "EmailVerificationController_resend",
                 "parameters": [],
                 "responses": {
                     "202": {
-                        "description": "Accepted"
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AcceptedDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "409": {
                         "description": "This email is already verified"
@@ -725,6 +850,1144 @@
                 ]
             }
         },
+        "/api/workspaces": {
+            "post": {
+                "operationId": "WorkspacesController_create",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateWorkspaceDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/MyWorkspaceDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "That workspace address is taken. Choose another"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Create a workspace; the caller becomes its Owner",
+                "tags": [
+                    "workspaces"
+                ]
+            },
+            "get": {
+                "operationId": "WorkspacesController_listMine",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/MyWorkspaceDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "List my workspaces with my role and home view",
+                "tags": [
+                    "workspaces"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}": {
+            "get": {
+                "operationId": "WorkspaceController_get",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/MyWorkspaceDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "308": {
+                        "description": "Renamed; follow Location"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Get a workspace I belong to",
+                "tags": [
+                    "workspaces"
+                ]
+            },
+            "patch": {
+                "operationId": "WorkspaceController_update",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateWorkspaceDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/MyWorkspaceDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "308": {
+                        "description": "Renamed; follow Location"
+                    },
+                    "403": {
+                        "description": "Owner or Admin only"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "409": {
+                        "description": "That workspace address is taken. Choose another"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Change settings or rename (the old slug redirects for 90 days)",
+                "tags": [
+                    "workspaces"
+                ]
+            },
+            "delete": {
+                "operationId": "WorkspaceController_remove",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    },
+                    "308": {
+                        "description": "Renamed; follow Location"
+                    },
+                    "403": {
+                        "description": "Owner only"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Delete a workspace (recoverable for 30 days)",
+                "tags": [
+                    "workspaces"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/members": {
+            "get": {
+                "operationId": "MembersController_list",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/MemberDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "List members",
+                "tags": [
+                    "members"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/members/me": {
+            "patch": {
+                "operationId": "MembersController_setHomeView",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateHomeViewDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/MemberDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "That home view is not available for your role"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Set my home view in this workspace",
+                "tags": [
+                    "members"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/members/{userId}": {
+            "get": {
+                "operationId": "MembersController_get",
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/MemberDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Member not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Get one member",
+                "tags": [
+                    "members"
+                ]
+            },
+            "patch": {
+                "operationId": "MembersController_changeRole",
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateMemberRoleDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/MemberDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An Admin can only manage Editors and Viewers"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Change a member's role",
+                "tags": [
+                    "members"
+                ]
+            },
+            "delete": {
+                "operationId": "MembersController_remove",
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Removed"
+                    },
+                    "403": {
+                        "description": "An Admin can only manage Editors and Viewers"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Remove a member",
+                "tags": [
+                    "members"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/invitations": {
+            "post": {
+                "operationId": "InvitationsController_invite",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateInvitationDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/InvitationDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An Admin can only manage Editors and Viewers"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "409": {
+                        "description": "That person is already a member"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Invite by email (re-inviting replaces the link and resets the 7 days)",
+                "tags": [
+                    "invitations"
+                ]
+            },
+            "get": {
+                "operationId": "InvitationsController_list",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/InvitationDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "List open invitations",
+                "tags": [
+                    "invitations"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/invitations/{id}": {
+            "delete": {
+                "operationId": "InvitationsController_revoke",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Revoked"
+                    },
+                    "404": {
+                        "description": "Invitation not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Revoke an open invitation",
+                "tags": [
+                    "invitations"
+                ]
+            }
+        },
+        "/api/invitations/{token}": {
+            "get": {
+                "operationId": "InvitationLinksController_preview",
+                "parameters": [
+                    {
+                        "name": "token",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/InvitationPreviewDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "410": {
+                        "description": "This invitation has expired, was revoked or was already used. Ask for a new one"
+                    }
+                },
+                "summary": "Read an invitation from its link",
+                "tags": [
+                    "invitations"
+                ]
+            }
+        },
+        "/api/invitations/{token}/accept": {
+            "post": {
+                "operationId": "InvitationLinksController_accept",
+                "parameters": [
+                    {
+                        "name": "token",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/MyWorkspaceDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "This invitation was sent to a different email. Sign out and continue as the invited email"
+                    },
+                    "409": {
+                        "description": "That person is already a member"
+                    },
+                    "410": {
+                        "description": "This invitation has expired, was revoked or was already used. Ask for a new one"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Accept an invitation as the invited email",
+                "tags": [
+                    "invitations"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/ownership-transfer": {
+            "get": {
+                "operationId": "OwnershipController_current",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/OwnershipTransferDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "There is no ownership transfer waiting for you"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "The ownership transfer waiting, if any",
+                "tags": [
+                    "ownership"
+                ]
+            },
+            "post": {
+                "operationId": "OwnershipController_open",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateOwnershipTransferDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/OwnershipTransferDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Ownership can only go to a member of this workspace"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "409": {
+                        "description": "An ownership transfer is already waiting"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Offer ownership to another member",
+                "tags": [
+                    "ownership"
+                ]
+            },
+            "delete": {
+                "operationId": "OwnershipController_cancel",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Cancelled"
+                    },
+                    "404": {
+                        "description": "There is no ownership transfer waiting for you"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Cancel the waiting transfer",
+                "tags": [
+                    "ownership"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/ownership-transfer/accept": {
+            "post": {
+                "operationId": "OwnershipController_accept",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Ownership moved"
+                    },
+                    "404": {
+                        "description": "There is no ownership transfer waiting for you"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Accept ownership; the previous Owner becomes Admin",
+                "tags": [
+                    "ownership"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/audit-events": {
+            "get": {
+                "operationId": "AuditEventsController_list",
+                "parameters": [
+                    {
+                        "name": "limit",
+                        "required": false,
+                        "in": "query",
+                        "description": "How many items to return.",
+                        "schema": {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 20,
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "offset",
+                        "required": false,
+                        "in": "query",
+                        "description": "How many items to skip before the page starts.",
+                        "schema": {
+                            "minimum": 0,
+                            "default": 0,
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/AuditEventDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Owner or Admin only"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "The workspace audit trail, newest first",
+                "tags": [
+                    "audit"
+                ]
+            }
+        },
+        "/api/admin/workspaces/{slug}": {
+            "get": {
+                "operationId": "AdminWorkspacesController_open",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "reason",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "minLength": 3,
+                            "maxLength": 500,
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/WorkspaceDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Platform staff only"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Read-only staff access to a workspace, recorded in its audit trail",
+                "tags": [
+                    "admin"
+                ]
+            }
+        },
         "/api/health": {
             "get": {
                 "operationId": "HealthController_check",
@@ -939,6 +2202,7 @@
                         "type": "string",
                         "enum": [
                             "ADMIN",
+                            "SUPPORT",
                             "USER"
                         ]
                     }
@@ -982,6 +2246,12 @@
                         "minLength": 8,
                         "maxLength": 72
                     },
+                    "termsVersion": {
+                        "type": "string",
+                        "example": "2026-12-01",
+                        "maxLength": 32,
+                        "description": "Version of the terms the person accepted"
+                    },
                     "phoneNumber": {
                         "type": "string",
                         "example": "+1234567890"
@@ -990,7 +2260,8 @@
                 "required": [
                     "fullName",
                     "email",
-                    "password"
+                    "password",
+                    "termsVersion"
                 ]
             },
             "LoginDto": {
@@ -1008,6 +2279,18 @@
                 "required": [
                     "email",
                     "password"
+                ]
+            },
+            "AcceptedDto": {
+                "type": "object",
+                "properties": {
+                    "accepted": {
+                        "type": "boolean",
+                        "example": true
+                    }
+                },
+                "required": [
+                    "accepted"
                 ]
             },
             "PasswordResetRequestDto": {
@@ -1028,10 +2311,16 @@
                     "expiresAt": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "description": "For the hidden username field password managers read"
                     }
                 },
                 "required": [
-                    "expiresAt"
+                    "expiresAt",
+                    "email"
                 ]
             },
             "PasswordResetConfirmDto": {
@@ -1045,6 +2334,18 @@
                 },
                 "required": [
                     "password"
+                ]
+            },
+            "ChangeEmailDto": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    }
+                },
+                "required": [
+                    "email"
                 ]
             },
             "EmailVerificationDto": {
@@ -1092,6 +2393,7 @@
                         "type": "string",
                         "enum": [
                             "ADMIN",
+                            "SUPPORT",
                             "USER"
                         ]
                     },
@@ -1158,6 +2460,7 @@
                         "type": "string",
                         "enum": [
                             "ADMIN",
+                            "SUPPORT",
                             "USER"
                         ],
                         "default": "USER"
@@ -1198,6 +2501,7 @@
                         "type": "string",
                         "enum": [
                             "ADMIN",
+                            "SUPPORT",
                             "USER"
                         ],
                         "default": "USER"
@@ -1219,6 +2523,419 @@
                         ]
                     }
                 }
+            },
+            "WorkspaceDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "slug": {
+                        "type": "string"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "paceTolerancePct": {
+                        "type": "number"
+                    },
+                    "defaultModel": {
+                        "type": "string",
+                        "enum": [
+                            "FIRST_TOUCH",
+                            "LAST_TOUCH",
+                            "LINEAR",
+                            "POSITION_BASED"
+                        ]
+                    },
+                    "ownerId": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "slug",
+                    "currency",
+                    "timezone",
+                    "paceTolerancePct",
+                    "defaultModel",
+                    "ownerId",
+                    "createdAt"
+                ]
+            },
+            "MyWorkspaceDto": {
+                "type": "object",
+                "properties": {
+                    "workspace": {
+                        "$ref": "#/components/schemas/WorkspaceDto"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "OWNER",
+                            "ADMIN",
+                            "EDITOR",
+                            "VIEWER"
+                        ]
+                    },
+                    "homeView": {
+                        "type": "string",
+                        "enum": [
+                            "MARKETER",
+                            "GROWTH_LEAD",
+                            "FINANCE",
+                            "EXECUTIVE",
+                            "WORKSPACE_ADMIN"
+                        ]
+                    }
+                },
+                "required": [
+                    "workspace",
+                    "role",
+                    "homeView"
+                ]
+            },
+            "CreateWorkspaceDto": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "example": "Acme Ltd",
+                        "maxLength": 80
+                    },
+                    "slug": {
+                        "type": "string",
+                        "example": "acme",
+                        "minLength": 3,
+                        "maxLength": 48
+                    },
+                    "currency": {
+                        "type": "string",
+                        "example": "GBP"
+                    },
+                    "timezone": {
+                        "type": "string",
+                        "example": "Europe/London"
+                    }
+                },
+                "required": [
+                    "name"
+                ]
+            },
+            "UpdateWorkspaceDto": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 80
+                    },
+                    "slug": {
+                        "type": "string"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "paceTolerancePct": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                    },
+                    "defaultModel": {
+                        "type": "string",
+                        "enum": [
+                            "FIRST_TOUCH",
+                            "LAST_TOUCH",
+                            "LINEAR",
+                            "POSITION_BASED"
+                        ]
+                    }
+                }
+            },
+            "MemberDto": {
+                "type": "object",
+                "properties": {
+                    "userId": {
+                        "type": "string"
+                    },
+                    "fullName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "OWNER",
+                            "ADMIN",
+                            "EDITOR",
+                            "VIEWER"
+                        ]
+                    },
+                    "homeView": {
+                        "type": "string",
+                        "enum": [
+                            "MARKETER",
+                            "GROWTH_LEAD",
+                            "FINANCE",
+                            "EXECUTIVE",
+                            "WORKSPACE_ADMIN"
+                        ]
+                    },
+                    "joinedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "userId",
+                    "fullName",
+                    "email",
+                    "role",
+                    "homeView",
+                    "joinedAt"
+                ]
+            },
+            "UpdateHomeViewDto": {
+                "type": "object",
+                "properties": {
+                    "homeView": {
+                        "type": "string",
+                        "enum": [
+                            "MARKETER",
+                            "GROWTH_LEAD",
+                            "FINANCE",
+                            "EXECUTIVE",
+                            "WORKSPACE_ADMIN"
+                        ],
+                        "nullable": true,
+                        "description": "null returns to the role default"
+                    }
+                },
+                "required": [
+                    "homeView"
+                ]
+            },
+            "UpdateMemberRoleDto": {
+                "type": "object",
+                "properties": {
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "ADMIN",
+                            "EDITOR",
+                            "VIEWER"
+                        ]
+                    }
+                },
+                "required": [
+                    "role"
+                ]
+            },
+            "InvitationDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "OWNER",
+                            "ADMIN",
+                            "EDITOR",
+                            "VIEWER"
+                        ]
+                    },
+                    "invitedById": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "email",
+                    "role",
+                    "invitedById",
+                    "createdAt",
+                    "expiresAt"
+                ]
+            },
+            "CreateInvitationDto": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "ADMIN",
+                            "EDITOR",
+                            "VIEWER"
+                        ]
+                    }
+                },
+                "required": [
+                    "email",
+                    "role"
+                ]
+            },
+            "InvitationPreviewDto": {
+                "type": "object",
+                "properties": {
+                    "workspaceName": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "OWNER",
+                            "ADMIN",
+                            "EDITOR",
+                            "VIEWER"
+                        ]
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "workspaceName",
+                    "role",
+                    "email",
+                    "expiresAt"
+                ]
+            },
+            "OwnershipTransferDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "fromUserId": {
+                        "type": "string"
+                    },
+                    "toUserId": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "fromUserId",
+                    "toUserId",
+                    "createdAt"
+                ]
+            },
+            "CreateOwnershipTransferDto": {
+                "type": "object",
+                "properties": {
+                    "toUserId": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "toUserId"
+                ]
+            },
+            "AuditEventDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "actorId": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "actorKind": {
+                        "type": "string",
+                        "enum": [
+                            "USER",
+                            "SUPPORT",
+                            "PLATFORM_ADMIN",
+                            "ANONYMOUS"
+                        ]
+                    },
+                    "action": {
+                        "type": "string",
+                        "example": "member.role_changed"
+                    },
+                    "targetType": {
+                        "type": "string",
+                        "example": "membership"
+                    },
+                    "targetId": {
+                        "type": "string"
+                    },
+                    "before": {
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": true
+                    },
+                    "after": {
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": true
+                    },
+                    "reason": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "actorId",
+                    "actorKind",
+                    "action",
+                    "targetType",
+                    "targetId",
+                    "before",
+                    "after",
+                    "reason",
+                    "at"
+                ]
             },
             "HealthResponseDto": {
                 "type": "object",

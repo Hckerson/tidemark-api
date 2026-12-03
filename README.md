@@ -14,10 +14,11 @@ A layered NestJS + Prisma + PostgreSQL + Redis API that publishes its contract a
 - **Auth:** `POST /api/auth/register` and `POST /api/auth/login` issue RS256-signed JWTs (Passport JWT strategy). Only the API holds the private key; a frontend gets the public key and can verify tokens but not mint them. Auth routes are rate-limited to 10 requests per minute.
 - **Sessions:** `POST /api/auth/refresh` swaps the calling token for a fresh one and revokes the old one; `POST /api/auth/logout` revokes the calling token and `POST /api/auth/logout-all` ends every session of the caller. Revoked token IDs are held in the cache until they would have expired.
 - **Recovery:** password reset (`POST /api/auth/password-reset`, `GET` and `POST /api/auth/password-reset/:token`) and email verification (`POST /api/auth/verify-email/resend`, `POST /api/auth/verify-email/:token`) run on single-use tokens. Mail goes through a `Mailer` port; the dev mailer logs each message, and in production it drops the message with a warning until a provider is wired.
-- **Roles:** `ADMIN` and `USER` roles with a `RolesGuard`; account status (`ACTIVE`, `PENDING`, `SUSPENDED`) on the user model. Workspace roles and their permissions live in `src/modules/core/workspaces/permissions.ts`.
+- **Roles:** `ADMIN`, `SUPPORT` and `USER` platform roles with a `RolesGuard`; account status (`ACTIVE`, `PENDING`, `SUSPENDED`) on the user model. Workspace roles and their permissions live in `src/modules/core/workspaces/permissions.ts`.
 - **Users:** CRUD on `/api/users` with pagination (`limit`/`offset`), UUID param validation and `GET /api/users/me`. Listing, creating and deleting users is admin-only. Passwords are hashed with bcrypt (72-byte cap).
 - **Stats:** admin-only `GET /api/stats/users/total` and `GET /api/stats/users/series`, cached in Redis with versioned invalidation on user writes.
-- **Audit:** an `AuditService` records audit events with the acting user or system; it has no routes yet.
+- **Workspaces:** workspaces, memberships with Owner, Admin, Editor and Viewer roles, single-use invitations and ownership transfer under `/api/workspaces`, scoped by `WorkspaceGuard`.
+- **Audit:** an append-only `AuditEvent` table (a database trigger refuses updates and deletes) written through `AuditService`, readable per workspace at `GET /api/workspaces/:slug/audit-events`.
 - **Published OpenAPI contract:** DTOs are the source of validation and of `openapi.json`, which is committed and checked in CI (`pnpm openapi:check`). Every response uses one envelope, `{ statusCode, message, data, timestamp }`, and every error uses `{ statusCode, message, error, timestamp }`.
 - **Config validation:** environment variables are parsed with Zod at startup; the app refuses to boot on invalid config.
 - **Rate limiting and caching:** global throttling backed by Redis (atomic Lua increment), with in-memory fallbacks when `REDIS_URL` is unset.
@@ -65,7 +66,7 @@ pnpm keys:generate
 
 `keys:generate` prints a fresh 2048-bit RSA key pair as base64-encoded PEM. Paste `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY` into this project's `.env`, and `JWT_PUBLIC_KEY` only into `../frontend/.env`. The private key signs and never leaves the backend; the frontend proxy only verifies. Rotating the pair signs every existing session out.
 
-Set `DATABASE_URL` to your PostgreSQL instance.
+Set `DATABASE_URL` to your PostgreSQL instance. `docker compose up -d db redis` starts Postgres on `127.0.0.1:5433` and Redis on `127.0.0.1:6380`, which is what `.env.example` points at; the ports stay clear of another Postgres on 5432.
 
 ### Migrate and seed
 
