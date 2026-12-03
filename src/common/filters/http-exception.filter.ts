@@ -26,6 +26,21 @@ const messageOf = (body: string | object): string => {
     return typeof message === 'string' ? message : FALLBACK_MESSAGE;
 };
 
+const isFieldErrors = (value: unknown): value is Record<string, string[]> =>
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every(
+        (messages) =>
+            Array.isArray(messages) &&
+            messages.every((item) => typeof item === 'string'),
+    );
+
+const errorsOf = (body: string | object) => {
+    if (typeof body === 'string' || !('errors' in body)) return undefined;
+    return isFieldErrors(body.errors) ? body.errors : undefined;
+};
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
     private readonly logger = new Logger(HttpExceptionFilter.name);
@@ -38,12 +53,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
         const reason = STATUS_CODES[status] ?? INTERNAL_ERROR;
         let message: string;
+        let errors: Record<string, string[]> | undefined;
 
         if (status >= Number(HttpStatus.INTERNAL_SERVER_ERROR)) {
             this.logInternalError(exception, status);
             message = reason;
         } else {
             message = isHttp ? messageOf(exception.getResponse()) : reason;
+            errors = isHttp ? errorsOf(exception.getResponse()) : undefined;
         }
 
         const body: ApiErrorDto = {
@@ -51,6 +68,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
             message,
             error: reason,
             timestamp: new Date().toISOString(),
+            ...(errors && { errors }),
         };
 
         host.switchToHttp().getResponse<Response>().status(status).json(body);

@@ -59,6 +59,30 @@ describe('HttpExceptionFilter', () => {
         expect(body.error).toBe('Unprocessable Entity');
     });
 
+    it('passes keyed field errors through beside the joined message', () => {
+        const errors = {
+            email: ['email must be an email'],
+            'address.postcode': ['postcode should not be empty'],
+        };
+        const { body } = respond(
+            new UnprocessableEntityException({
+                message: Object.values(errors).flat(),
+                errors,
+            }),
+        );
+
+        expect(body.message).toBe(
+            'email must be an email; postcode should not be empty',
+        );
+        expect(body.errors).toEqual(errors);
+    });
+
+    it('omits errors when the exception carries none', () => {
+        const { body } = respond(new ConflictException(USER_EXISTS));
+
+        expect(body).not.toHaveProperty('errors');
+    });
+
     it('sanitizes RepoError 500s and logs the underlying cause', () => {
         const cause = new Error('connection refused');
         const { status, body } = respond(
