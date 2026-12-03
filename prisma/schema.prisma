@@ -10,7 +10,37 @@ datasource db {
 
 enum UserRole {
   ADMIN
+  SUPPORT
   USER
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum HomeView {
+  MARKETER
+  GROWTH_LEAD
+  FINANCE
+  EXECUTIVE
+  WORKSPACE_ADMIN
+}
+
+enum AttributionModel {
+  FIRST_TOUCH
+  LAST_TOUCH
+  LINEAR
+  POSITION_BASED
+}
+
+enum AuditActorKind {
+  USER
+  SUPPORT
+  PLATFORM_ADMIN
+  ANONYMOUS
 }
 
 enum UserAccountStatus {
@@ -34,5 +64,109 @@ model User {
   role         UserRole          @default(USER)
   status       UserAccountStatus @default(ACTIVE)
 
+  emailVerifiedAt DateTime?
+  sessionVersion  Int       @default(0)
+
+  memberships     Membership[]
+  ownedWorkspaces Workspace[]         @relation("WorkspaceOwner")
+  invitationsSent Invitation[]        @relation("InvitationSender")
+  transfersFrom   OwnershipTransfer[] @relation("TransferFrom")
+  transfersTo     OwnershipTransfer[] @relation("TransferTo")
+
   @@index([createdAt])
+}
+
+model Workspace {
+  id               String           @id @default(uuid())
+  name             String
+  slug             String           @unique
+  currency         String           @default("GBP")
+  timezone         String           @default("Europe/London")
+  paceTolerancePct Int              @default(10)
+  defaultModel     AttributionModel @default(LAST_TOUCH)
+  ownerId          String
+  owner            User             @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
+
+  aliases     WorkspaceSlugAlias[]
+  memberships Membership[]
+  invitations Invitation[]
+  transfers   OwnershipTransfer[]
+  auditEvents AuditEvent[]
+}
+
+model WorkspaceSlugAlias {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  slug        String    @unique
+  expiresAt   DateTime
+
+  @@index([workspaceId])
+}
+
+model Membership {
+  id          String        @id @default(uuid())
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        WorkspaceRole
+  homeView    HomeView?
+  createdAt   DateTime      @default(now())
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Invitation {
+  id          String        @id @default(uuid())
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email       String
+  role        WorkspaceRole
+  tokenHash   String        @unique
+  invitedById String
+  invitedBy   User          @relation("InvitationSender", fields: [invitedById], references: [id])
+  createdAt   DateTime      @default(now())
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+
+  @@index([workspaceId, email])
+}
+
+model OwnershipTransfer {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  fromUserId  String
+  fromUser    User      @relation("TransferFrom", fields: [fromUserId], references: [id])
+  toUserId    String
+  toUser      User      @relation("TransferTo", fields: [toUserId], references: [id])
+  createdAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+  cancelledAt DateTime?
+
+  @@index([workspaceId])
+}
+
+model AuditEvent {
+  id          String         @id @default(uuid())
+  workspaceId String?
+  workspace   Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  actorId     String?
+  actorKind   AuditActorKind
+  action      String
+  targetType  String
+  targetId    String
+  before      Json?
+  after       Json?
+  reason      String?
+  at          DateTime       @default(now())
+
+  @@index([workspaceId, at])
+  @@index([targetType, targetId, at])
 }
