@@ -43,6 +43,56 @@ enum AuditActorKind {
   ANONYMOUS
 }
 
+enum ConnectionKind {
+  AD_ACCOUNT
+  SALE_SOURCE
+}
+
+enum ConnectionProvider {
+  SANDBOX
+  CSV
+}
+
+enum AdChannel {
+  META
+  GOOGLE_ADS
+  TIKTOK
+  LINKEDIN
+  MICROSOFT_ADS
+  OTHER
+}
+
+/// DELAYED is computed on read, never stored (A16)
+enum ConnectionStatus {
+  CONNECTING
+  BACKFILLING
+  HEALTHY
+  PAUSED
+  EXPIRED
+  ERROR
+  DISCONNECTED
+}
+
+enum SyncKind {
+  BACKFILL
+  SCHEDULED
+  RESYNC
+  IMPORT
+}
+
+enum SyncStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum DeliveryStatus {
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
 enum UserAccountStatus {
   ACTIVE
   PENDING
@@ -66,12 +116,18 @@ model User {
 
   emailVerifiedAt DateTime?
   sessionVersion  Int       @default(0)
+  termsVersion    String?
+  termsAcceptedAt DateTime?
 
   memberships     Membership[]
-  ownedWorkspaces Workspace[]         @relation("WorkspaceOwner")
-  invitationsSent Invitation[]        @relation("InvitationSender")
-  transfersFrom   OwnershipTransfer[] @relation("TransferFrom")
-  transfersTo     OwnershipTransfer[] @relation("TransferTo")
+  ownedWorkspaces Workspace[]          @relation("WorkspaceOwner")
+  invitationsSent Invitation[]         @relation("InvitationSender")
+  transfersFrom   OwnershipTransfer[]  @relation("TransferFrom")
+  transfersTo     OwnershipTransfer[]  @relation("TransferTo")
+  connections     Connection[]
+  credentials     ProviderCredential[]
+  syncRequests    SyncRun[]
+  spendImports    SpendImport[]
 
   @@index([createdAt])
 }
@@ -83,18 +139,29 @@ model Workspace {
   currency         String           @default("GBP")
   timezone         String           @default("Europe/London")
   paceTolerancePct Int              @default(10)
-  defaultModel     AttributionModel @default(LAST_TOUCH)
+  defaultModel     AttributionModel @default(POSITION_BASED)
   ownerId          String
   owner            User             @relation("WorkspaceOwner", fields: [ownerId], references: [id])
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
   deletedAt        DateTime?
 
-  aliases     WorkspaceSlugAlias[]
-  memberships Membership[]
-  invitations Invitation[]
-  transfers   OwnershipTransfer[]
-  auditEvents AuditEvent[]
+  conversionSourceId String?     @unique
+  conversionSource   Connection? @relation("ConversionSource", fields: [conversionSourceId], references: [id], onDelete: SetNull)
+
+  aliases      WorkspaceSlugAlias[]
+  memberships  Membership[]
+  invitations  Invitation[]
+  transfers    OwnershipTransfer[]
+  auditEvents  AuditEvent[]
+  connections  Connection[]         @relation("WorkspaceConnections")
+  credentials  ProviderCredential[]
+  syncRuns     SyncRun[]
+  campaigns    Campaign[]
+  adGroups     AdGroup[]
+  ads          Ad[]
+  spend        SpendDaily[]
+  spendImports SpendImport[]
 }
 
 model WorkspaceSlugAlias {
@@ -169,4 +236,179 @@ model AuditEvent {
 
   @@index([workspaceId, at])
   @@index([targetType, targetId, at])
+}
+
+model Connection {
+  id                String              @id @default(uuid())
+  workspaceId       String
+  workspace         Workspace           @relation("WorkspaceConnections", fields: [workspaceId], references: [id], onDelete: Cascade)
+  kind              ConnectionKind
+  provider          ConnectionProvider
+  channel           AdChannel?
+  externalAccountId String
+  name              String
+  currency          String
+  timezone          String
+  status            ConnectionStatus
+  statusReason      String?
+  credentialId      String?
+  credential        ProviderCredential? @relation(fields: [credentialId], references: [id], onDelete: SetNull)
+  createdById       String
+  createdBy         User                @relation(fields: [createdById], references: [id])
+  backfillFrom      DateTime?           @db.Date
+  lastSyncedAt      DateTime?
+  lastSucceededAt   DateTime?
+  disconnectedAt    DateTime?
+  purgeAfter        DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  conversionFor Workspace?    @relation("ConversionSource")
+  syncRuns      SyncRun[]
+  campaigns     Campaign[]
+  adGroups      AdGroup[]
+  ads           Ad[]
+  spendImports  SpendImport[]
+
+  @@unique([workspaceId, provider, externalAccountId])
+  @@index([status, purgeAfter])
+}
+
+/// Sealed with AES-256-GCM by CredentialVault; never returned by any endpoint
+model ProviderCredential {
+  id          String             @id @default(uuid())
+  workspaceId String
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider    ConnectionProvider
+  secret      String
+  keyId       String
+  scopes      String[]
+  expiresAt   DateTime?
+  grantedById String
+  grantedBy   User               @relation(fields: [grantedById], references: [id])
+  createdAt   DateTime           @default(now())
+
+  connections Connection[]
+
+  @@index([workspaceId])
+}
+
+/// At most one QUEUED or RUNNING run per connection (partial unique index in the migration)
+model SyncRun {
+  id            String     @id @default(uuid())
+  workspaceId   String
+  workspace     Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId  String
+  connection    Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  kind          SyncKind
+  status        SyncStatus
+  from          DateTime   @db.Date
+  to            DateTime   @db.Date
+  daysTotal     Int
+  daysDone      Int        @default(0)
+  rowsUpserted  Int        @default(0)
+  errorCode     String?
+  requestedById String?
+  requestedBy   User?      @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime   @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+
+  spend        SpendDaily[]
+  spendImports SpendImport[]
+
+  @@index([connectionId, createdAt])
+}
+
+model Campaign {
+  id           String         @id @default(uuid())
+  workspaceId  String
+  workspace    Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId String
+  connection   Connection     @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  externalId   String
+  name         String
+  status       DeliveryStatus
+  createdAt    DateTime       @default(now())
+
+  adGroups AdGroup[]
+
+  @@unique([connectionId, externalId])
+  @@index([workspaceId])
+}
+
+model AdGroup {
+  id           String         @id @default(uuid())
+  workspaceId  String
+  workspace    Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId String
+  connection   Connection     @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  campaignId   String
+  campaign     Campaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  externalId   String
+  name         String
+  status       DeliveryStatus
+  createdAt    DateTime       @default(now())
+
+  ads Ad[]
+
+  @@unique([connectionId, externalId])
+  @@index([campaignId])
+}
+
+model Ad {
+  id           String         @id @default(uuid())
+  workspaceId  String
+  workspace    Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId String
+  connection   Connection     @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  adGroupId    String
+  adGroup      AdGroup        @relation(fields: [adGroupId], references: [id], onDelete: Cascade)
+  externalId   String
+  name         String
+  status       DeliveryStatus
+  createdAt    DateTime       @default(now())
+
+  spend SpendDaily[]
+
+  @@unique([connectionId, externalId])
+  @@index([adGroupId])
+}
+
+model SpendDaily {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  adId        String
+  ad          Ad        @relation(fields: [adId], references: [id], onDelete: Cascade)
+  date        DateTime  @db.Date
+  spendMinor  BigInt
+  currency    String
+  impressions Int       @default(0)
+  clicks      Int       @default(0)
+  provisional Boolean   @default(false)
+  syncRunId   String?
+  syncRun     SyncRun?  @relation(fields: [syncRunId], references: [id], onDelete: SetNull)
+
+  @@unique([adId, date])
+  @@index([workspaceId, date])
+}
+
+model SpendImport {
+  id           String     @id @default(uuid())
+  workspaceId  String
+  workspace    Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId String
+  connection   Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  syncRunId    String
+  syncRun      SyncRun    @relation(fields: [syncRunId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User       @relation(fields: [uploadedById], references: [id])
+  filename     String
+  sha256       String
+  rows         Int
+  rowsUpserted Int
+  createdAt    DateTime   @default(now())
+
+  @@unique([connectionId, sha256])
 }

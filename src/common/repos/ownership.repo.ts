@@ -70,11 +70,15 @@ export class OwnershipRepo {
                 if (count !== 1) return false;
 
                 await tx.membership.update({
-                    where: { workspaceId_userId: { workspaceId, userId: fromUserId } },
+                    where: {
+                        workspaceId_userId: { workspaceId, userId: fromUserId },
+                    },
                     data: { role: WorkspaceRole.ADMIN, homeView: null },
                 });
                 await tx.membership.update({
-                    where: { workspaceId_userId: { workspaceId, userId: toUserId } },
+                    where: {
+                        workspaceId_userId: { workspaceId, userId: toUserId },
+                    },
                     data: { role: WorkspaceRole.OWNER, homeView: null },
                 });
                 await tx.workspace.update({

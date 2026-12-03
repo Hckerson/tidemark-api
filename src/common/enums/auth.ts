@@ -2,6 +2,8 @@ export const PASSWORD_MIN_LENGTH = 8;
 
 export const PASSWORD_MAX_LENGTH = 72;
 
+export const TERMS_VERSION_MAX_LENGTH = 32;
+
 export const USER_EXISTS = 'User already exists';
 
 export const USER_NOT_FOUND = 'User not found';
@@ -16,8 +18,6 @@ export const PASSWORD_RESET_TTL_SECONDS = 60 * 60;
 
 export const EMAIL_VERIFICATION_TTL_SECONDS = 24 * 60 * 60;
 
-export const ONE_TIME_TOKEN_BYTES = 32;
-
 export const RESET_LINK_INVALID =
     'This reset link has expired or was already used. Ask for a new one';
 
@@ -25,6 +25,9 @@ export const VERIFY_LINK_INVALID =
     'This verification link has expired or was already used. Send a new one';
 
 export const EMAIL_ALREADY_VERIFIED = 'This email is already verified';
+
+export const EMAIL_CHANGE_UNVERIFIED_ONLY =
+    'Only an email that is not verified yet can be corrected here';
 
 export const RESET_PATH = '/auth/reset';
 

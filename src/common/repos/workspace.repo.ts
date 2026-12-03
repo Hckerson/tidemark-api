@@ -38,7 +38,11 @@ export class WorkspaceRepo {
                     },
                 });
                 await tx.auditEvent.create({
-                    data: { ...audit, workspaceId: workspace.id, targetId: workspace.id },
+                    data: {
+                        ...audit,
+                        workspaceId: workspace.id,
+                        targetId: workspace.id,
+                    },
                 });
                 return workspace;
             }),
@@ -47,7 +51,9 @@ export class WorkspaceRepo {
 
     findLive(slug: string): Promise<Workspace | null> {
         return repoCall('Failed to find workspace', () =>
-            this.prisma.workspace.findFirst({ where: { slug, deletedAt: null } }),
+            this.prisma.workspace.findFirst({
+                where: { slug, deletedAt: null },
+            }),
         );
     }
 
@@ -130,4 +136,3 @@ export class WorkspaceRepo {
         );
     }
 }
-

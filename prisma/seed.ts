@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import { loadLocalEnv } from '../src/lib/load-env';
 import * as bcrypt from 'bcrypt';
 import { faker } from '@faker-js/faker';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -8,6 +8,8 @@ import {
     PrismaClient,
     UserAccountStatus,
 } from '../generated/prisma/client';
+
+loadLocalEnv();
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });

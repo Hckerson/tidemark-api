@@ -1,6 +1,7 @@
 import { HomeView, WorkspaceRole } from 'generated/prisma/enums';
 
 export const RESERVED_WORKSPACE_SLUGS = [
+    'health',
     'notifications',
     'profile',
     'settings',

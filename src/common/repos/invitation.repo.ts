@@ -104,7 +104,11 @@ export class InvitationRepo {
         return repoCall('Failed to accept invitation', () =>
             this.prisma.$transaction(async (tx) => {
                 const { count } = await tx.invitation.updateMany({
-                    where: { id: invitation.id, ...open, expiresAt: { gt: now } },
+                    where: {
+                        id: invitation.id,
+                        ...open,
+                        expiresAt: { gt: now },
+                    },
                     data: { acceptedAt: now },
                 });
                 if (count !== 1) return null;
