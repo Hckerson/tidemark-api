@@ -72,6 +72,10 @@ export class AuditService {
     }
 
     list(workspaceId: string, page: PageQueryDto): Promise<AuditEvent[]> {
-        return this.audit.listForWorkspace(workspaceId, page.limit, page.offset);
+        return this.audit.listForWorkspace(
+            workspaceId,
+            page.limit,
+            page.offset,
+        );
     }
 }

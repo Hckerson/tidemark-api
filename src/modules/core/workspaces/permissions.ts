@@ -16,6 +16,7 @@ export const PERMISSIONS = {
     'connection.create': PLANNERS,
     'connection.resync': PLANNERS,
     'connection.manage': MANAGERS,
+    'connection.reconnect': MANAGERS,
     'workspace.settings': MANAGERS,
     'member.invite': MANAGERS,
     'member.remove': MANAGERS,
@@ -32,7 +33,10 @@ export type WorkspaceAction = keyof typeof PERMISSIONS;
 export interface MemberChange {
     targetRole?: WorkspaceRole;
     requestedRole?: WorkspaceRole;
+    isCreator?: boolean;
 }
+
+const CREATOR_ACTIONS: readonly WorkspaceAction[] = ['connection.reconnect'];
 
 const MEMBER_ACTIONS: readonly WorkspaceAction[] = [
     'member.invite',
@@ -56,7 +60,10 @@ export const can = (
     action: WorkspaceAction,
     change: MemberChange = {},
 ): boolean =>
-    (PERMISSIONS[action] as readonly WorkspaceRole[]).includes(role) &&
+    ((PERMISSIONS[action] as readonly WorkspaceRole[]).includes(role) ||
+        (CREATOR_ACTIONS.includes(action) &&
+            change.isCreator === true &&
+            can(role, 'connection.create'))) &&
     (!MEMBER_ACTIONS.includes(action) || withinAdminLimit(role, change));
 
 export const rolesFor = (action: WorkspaceAction): readonly WorkspaceRole[] =>

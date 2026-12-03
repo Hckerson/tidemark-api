@@ -1,0 +1,48 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsIn } from 'class-validator';
+import { WorkspaceRole } from 'generated/prisma/enums';
+import { ASSIGNABLE_ROLES } from './member.dto';
+
+export class CreateInvitationDto {
+    @ApiProperty({ format: 'email' })
+    @IsEmail()
+    email: string;
+
+    @ApiProperty({ enum: ASSIGNABLE_ROLES })
+    @IsIn(ASSIGNABLE_ROLES)
+    role: (typeof ASSIGNABLE_ROLES)[number];
+}
+
+export class InvitationDto {
+    @ApiProperty()
+    id: string;
+
+    @ApiProperty({ format: 'email' })
+    email: string;
+
+    @ApiProperty({ enum: WorkspaceRole })
+    role: WorkspaceRole;
+
+    @ApiProperty()
+    invitedById: string;
+
+    @ApiProperty({ format: 'date-time' })
+    createdAt: string;
+
+    @ApiProperty({ format: 'date-time' })
+    expiresAt: string;
+}
+
+export class InvitationPreviewDto {
+    @ApiProperty()
+    workspaceName: string;
+
+    @ApiProperty({ enum: WorkspaceRole })
+    role: WorkspaceRole;
+
+    @ApiProperty({ format: 'email' })
+    email: string;
+
+    @ApiProperty({ format: 'date-time' })
+    expiresAt: string;
+}

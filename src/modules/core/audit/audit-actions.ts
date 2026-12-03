@@ -3,6 +3,7 @@ export const AUDIT_ACTIONS = {
     passwordResetCompleted: 'auth.password_reset_completed',
     passwordChanged: 'auth.password_changed',
     emailVerified: 'auth.email_verified',
+    emailChanged: 'auth.email_changed',
     sessionsRevoked: 'auth.sessions_revoked',
     workspaceCreated: 'workspace.created',
     workspaceSettingsChanged: 'workspace.settings_changed',
@@ -17,6 +18,14 @@ export const AUDIT_ACTIONS = {
     ownershipTransferOpened: 'ownership.transfer_opened',
     ownershipTransferCancelled: 'ownership.transfer_cancelled',
     ownershipTransferred: 'ownership.transferred',
+    connectionAdded: 'connection.added',
+    connectionPaused: 'connection.paused',
+    connectionResumed: 'connection.resumed',
+    connectionReconnected: 'connection.reconnected',
+    connectionRemoved: 'connection.removed',
+    connectionResyncRequested: 'connection.resync_requested',
+    conversionSourceChanged: 'conversion_source.changed',
+    spendImported: 'spend.imported',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -27,6 +36,8 @@ export const AUDIT_TARGETS = {
     membership: 'membership',
     invitation: 'invitation',
     ownershipTransfer: 'ownership_transfer',
+    connection: 'connection',
+    spendImport: 'spend_import',
 } as const;
 
 export type AuditTarget = (typeof AUDIT_TARGETS)[keyof typeof AUDIT_TARGETS];

@@ -12,6 +12,7 @@ const MATRIX: [WorkspaceAction, boolean, boolean, boolean, boolean][] = [
     ['connection.create', true, true, true, false],
     ['connection.resync', true, true, true, false],
     ['connection.manage', true, true, false, false],
+    ['connection.reconnect', true, true, false, false],
     ['workspace.settings', true, true, false, false],
     ['member.invite', true, true, false, false],
     ['member.remove', true, true, false, false],
@@ -75,5 +76,25 @@ describe('the Admin limit on member actions', () => {
                 requestedRole: ADMIN,
             }),
         ).toBe(true);
+    });
+});
+
+describe('reconnecting (BR25)', () => {
+    it('lets the Editor who created the connection reconnect it', () => {
+        expect(can(EDITOR, 'connection.reconnect', { isCreator: true })).toBe(
+            true,
+        );
+    });
+
+    it('refuses any other Editor', () => {
+        expect(can(EDITOR, 'connection.reconnect', { isCreator: false })).toBe(
+            false,
+        );
+    });
+
+    it('never lets a Viewer reconnect, even one recorded as creator', () => {
+        expect(can(VIEWER, 'connection.reconnect', { isCreator: true })).toBe(
+            false,
+        );
     });
 });

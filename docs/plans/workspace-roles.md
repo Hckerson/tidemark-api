@@ -1,6 +1,6 @@
 # Workspace and Role Model — Tidemark API (S2)
 
-Status: **draft, awaiting approval** (2026-12-02). Nothing below is built.
+Status: **Approved 2026-12-02**. Built in S2; migration `20261202130000_workspaces_and_audit` is written and not yet applied.
 
 Extends [domain.md](domain.md) phase 1 (`Workspace`, `Membership`, the workspace scoping guard). It replaces that plan's two roles (`OWNER`, `MEMBER`) with the four fixed workspace roles of BR02 and adds invitations (BR14), ownership transfer (BR03), slug rules (BR18, BR19) and the audit events those actions owe (BR23). Rules cited as BRxx live in `../frontend/generated/design-os/phase-1-product-vision.md`; the permission matrix is its Section 12, tightened by Phase 3 §5.3.
 
@@ -89,3 +89,8 @@ All of these are under `/api`, carry `@ApiEnvelope(Dto)` so the frontend contrac
 2. **Re-inviting a pending address** replaces the token and resets the expiry (proposed), rather than returning 409.
 3. **The old Owner after a transfer** becomes Admin (proposed), rather than leaving.
 4. **Support role enum** lands in this migration (proposed) or waits for S8.
+
+Approved as proposed on 2026-12-02, with these owner decisions added:
+
+5. **Email verification links live 24 hours** (password reset links stay at 1 hour).
+6. **The audit log starts in S2** as one append-only `AuditEvent` table (a database trigger refuses UPDATE and DELETE) behind `AuditService`. It records auth events (password reset requested and completed, password changed, email verified, sign-out everywhere) with a null `workspaceId`, and the workspace, membership, invitation and ownership events above. `action` is a string checked against `AUDIT_ACTIONS` in code, so S7 adds actions without a migration. `actorKind` gains `USER` (in place of `MEMBER`, since auth events have no workspace) and `ANONYMOUS` (a reset requested while signed out).
