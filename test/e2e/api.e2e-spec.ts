@@ -77,6 +77,7 @@ describe('API HTTP pipeline (e2e)', () => {
             fullName: 'Ada Lovelace',
             email: 'ada@example.com',
             password: SECRET,
+            termsVersion: '2026-12-01',
         };
 
         const created = await request(ctx.httpServer)
@@ -151,6 +152,7 @@ describe('API HTTP pipeline (e2e)', () => {
                 fullName: 'Alan Turing',
                 email: 'alan@example.com',
                 password: SECRET,
+                termsVersion: '2026-12-01',
             })
             .expect(HttpStatus.CREATED);
         const { user, accessToken } = (reg.body as Envelope<AuthData>).data;

@@ -9,6 +9,7 @@ import { Prisma } from 'generated/prisma/client';
 import { UserRole } from 'generated/prisma/enums';
 import { UserRepo } from '@common/repos/user.repo';
 import { CacheService } from '@common/cache/cache.service';
+import { AuditService } from '@core/audit/audit.service';
 import { STATS_CACHE_VERSION_KEY } from '@common/enums/cache';
 import { RepoError } from '@common/errors/repo.error';
 import { RECORD_NOT_FOUND, UNIQUE_VIOLATION } from '@common/enums/prisma';
@@ -47,6 +48,7 @@ const serviceWith = async (
             UsersService,
             { provide: UserRepo, useValue: repo },
             { provide: CacheService, useValue: { incr } },
+            { provide: AuditService, useValue: { record: jest.fn() } },
         ],
     }).compile();
     return moduleRef.get(UsersService);
@@ -216,12 +218,16 @@ describe('UsersService.update', () => {
 
     it('hashes a new password instead of handing it to Prisma', async () => {
         const update = capturing();
+        const findUnique = jest
+            .fn()
+            .mockResolvedValue({ id: MEMBER.id, sessionVersion: 3 });
         await (
-            await serviceWith({ update })
+            await serviceWith({ update, findUnique })
         ).update(MEMBER, MEMBER.id, { password: 'new-password' });
 
         const [[{ data }]] = update.mock.calls;
         expect(data).not.toHaveProperty('password');
+        expect(data).toMatchObject({ sessionVersion: 4 });
         await expect(
             PasswordUtil.compare('new-password', data.passwordHash ?? ''),
         ).resolves.toBe(true);

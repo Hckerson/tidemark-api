@@ -106,6 +106,7 @@ describe('Users, stats cache, and rate limiting against Postgres + Redis (integr
             fullName: 'Ada Lovelace',
             email,
             password: SECRET,
+            termsVersion: '2026-12-01',
         };
 
         await request(ctx.httpServer)

@@ -1,4 +1,4 @@
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { App } from 'supertest/types';
@@ -12,6 +12,15 @@ import type { AppModule as AppModuleClass } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { PrismaService } from '@common/database/prisma.service';
 import { UserRepo } from '@common/repos/user.repo';
+import { AuditRepo } from '@common/repos/audit.repo';
+import { WorkspaceRepo } from '@common/repos/workspace.repo';
+import { MembershipRepo } from '@common/repos/membership.repo';
+import { InvitationRepo } from '@common/repos/invitation.repo';
+import { OwnershipRepo } from '@common/repos/ownership.repo';
+import { InMemoryTenancy } from './in-memory-tenancy';
+import { InMemoryConnections } from './in-memory-connections';
+import { ConnectionRepo } from '@common/repos/connection.repo';
+import { SpendRepo } from '@common/repos/spend.repo';
 import { RepoError } from '@common/errors/repo.error';
 import { RECORD_NOT_FOUND, UNIQUE_VIOLATION } from '@common/enums/prisma';
 import { MetricsService } from '@common/observability/metrics.service';
@@ -80,12 +89,18 @@ export class InMemoryUserRepo {
             status: partial.status ?? UserAccountStatus.ACTIVE,
             emailVerifiedAt: partial.emailVerifiedAt ?? null,
             sessionVersion: partial.sessionVersion ?? 0,
+            termsVersion: partial.termsVersion ?? null,
+            termsAcceptedAt: partial.termsAcceptedAt ?? null,
             createdAt: now,
             updatedAt: partial.updatedAt ?? now,
             lastActive: partial.lastActive ?? now,
         };
         this.users.set(user.id, user);
         return user;
+    }
+
+    byId(id: string): User | undefined {
+        return this.users.get(id);
     }
 
     findUnique(params: {
@@ -128,6 +143,8 @@ export class InMemoryUserRepo {
             passwordHash: string;
             role?: UserRole;
             status?: UserAccountStatus;
+            termsVersion?: string;
+            termsAcceptedAt?: Date;
             phoneNumber?: string;
             bio?: string;
         };
@@ -227,6 +244,8 @@ export interface TestAppContext {
     app: INestApplication<App>;
     httpServer: App;
     userRepo?: InMemoryUserRepo;
+    tenancy?: InMemoryTenancy;
+    connections?: InMemoryConnections;
     mail: CapturingMailer;
     metrics: MetricsService;
     readiness: ReadinessService;
@@ -247,6 +266,10 @@ export const bootTestApp = async (options?: {
         ADMIN_PORT: '6060',
         FRONTEND_URL: 'http://localhost:3000',
         THROTTLE_LIMIT: '1000',
+        API_PUBLIC_URL: 'http://localhost:5000',
+        CREDENTIALS_KEY: randomBytes(32).toString('base64'),
+        CREDENTIALS_KEY_ID: 'test',
+        CONNECTORS_SANDBOX: 'true',
         REDIS_URL: undefined,
         OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: undefined,
         ...options?.env,
@@ -270,6 +293,8 @@ export const bootTestApp = async (options?: {
         .overrideProvider(MAILER)
         .useValue(mail);
     let userRepo: InMemoryUserRepo | undefined;
+    let tenancy: InMemoryTenancy | undefined;
+    let connections: InMemoryConnections | undefined;
 
     if (options?.inMemory) {
         userRepo = new InMemoryUserRepo();
@@ -282,6 +307,25 @@ export const bootTestApp = async (options?: {
             })
             .overrideProvider(UserRepo)
             .useValue(userRepo);
+        const users = userRepo;
+        tenancy = new InMemoryTenancy((id) => users.byId(id));
+        builder
+            .overrideProvider(WorkspaceRepo)
+            .useValue(tenancy.workspaceRepo)
+            .overrideProvider(MembershipRepo)
+            .useValue(tenancy.membershipRepo)
+            .overrideProvider(InvitationRepo)
+            .useValue(tenancy.invitationRepo)
+            .overrideProvider(OwnershipRepo)
+            .useValue(tenancy.ownershipRepo)
+            .overrideProvider(AuditRepo)
+            .useValue(tenancy.auditRepo);
+        connections = new InMemoryConnections(tenancy, (id) => users.byId(id));
+        builder
+            .overrideProvider(ConnectionRepo)
+            .useValue(connections.connectionRepo)
+            .overrideProvider(SpendRepo)
+            .useValue(connections.spendRepo);
     }
 
     const moduleRef = await builder.compile();
@@ -293,6 +337,8 @@ export const bootTestApp = async (options?: {
         app,
         httpServer: app.getHttpServer(),
         userRepo,
+        tenancy,
+        connections,
         mail,
         metrics: app.get(MetricsService),
         readiness: app.get(ReadinessService),

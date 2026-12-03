@@ -22,4 +22,10 @@ export class PasswordResetConfirmDto {
 export class PasswordResetStatusDto {
     @ApiProperty({ format: 'date-time' })
     expiresAt: string;
+
+    @ApiProperty({
+        format: 'email',
+        description: 'For the hidden username field password managers read',
+    })
+    email: string;
 }

@@ -48,9 +48,28 @@ describe('Password reset and email verification (e2e)', () => {
         const email = 'grace@example.com';
         const registered = await http()
             .post('/api/auth/register')
-            .send({ fullName: 'Grace', email, password: OLD_SECRET })
+            .send({
+                fullName: 'Grace',
+                email,
+                password: OLD_SECRET,
+                termsVersion: '2026-12-01',
+            })
             .expect(HttpStatus.CREATED);
         const session = tokenOf(registered);
+        const userId = (registered.body as Envelope<{ user: { id: string } }>)
+            .data.user.id;
+        expect(ctx.userRepo?.byId(userId)).toMatchObject({
+            termsVersion: '2026-12-01',
+        });
+        const noTerms = await http()
+            .post('/api/auth/register')
+            .send({
+                fullName: 'No Terms',
+                email: 'nt@example.com',
+                password: OLD_SECRET,
+            })
+            .expect(HttpStatus.UNPROCESSABLE_ENTITY);
+        expect(bodyOf<unknown>(noTerms).errors).toHaveProperty('termsVersion');
 
         const pending = await http()
             .get('/api/users/me')
@@ -88,6 +107,48 @@ describe('Password reset and email verification (e2e)', () => {
             .set(bearer(session))
             .expect(HttpStatus.CONFLICT);
         expect(bodyOf<unknown>(resend).message).toBe(EMAIL_ALREADY_VERIFIED);
+    });
+
+    it('corrects a mistyped address before verification', async () => {
+        const typo = 'lin@exmaple.com';
+        const fixed = 'lin@example.com';
+        const registered = await http()
+            .post('/api/auth/register')
+            .send({
+                fullName: 'Lin',
+                email: typo,
+                password: OLD_SECRET,
+                termsVersion: '2026-12-01',
+            })
+            .expect(HttpStatus.CREATED);
+        const oldLink = await ctx.mail.linkTo(typo, VERIFY_PATH);
+
+        const changed = await http()
+            .patch('/api/auth/verify-email/address')
+            .set(bearer(tokenOf(registered)))
+            .send({ email: fixed })
+            .expect(HttpStatus.OK);
+        const session = tokenOf(changed);
+        expect(
+            bodyOf<{ user: { email: string } }>(changed).data.user.email,
+        ).toBe(fixed);
+
+        await http()
+            .post(`/api/auth/verify-email/${oldLink}`)
+            .expect(HttpStatus.GONE);
+        const newLink = await ctx.mail.linkTo(fixed, VERIFY_PATH);
+        await http()
+            .post(`/api/auth/verify-email/${newLink}`)
+            .expect(HttpStatus.OK);
+
+        await http()
+            .patch('/api/auth/verify-email/address')
+            .set(bearer(session))
+            .send({ email: 'again@example.com' })
+            .expect(HttpStatus.CONFLICT);
+        expect(
+            ctx.tenancy?.audit.find((e) => e.action === 'auth.email_changed'),
+        ).toMatchObject({ before: { email: typo }, after: { email: fixed } });
     });
 
     it('refuses a resend without a session', async () => {
@@ -147,7 +208,7 @@ describe('Password reset and email verification (e2e)', () => {
             .send({ email: 'nobody@example.com' })
             .expect(HttpStatus.ACCEPTED);
 
-        expect(bodyOf<unknown>(response).data).toBeUndefined();
+        expect(bodyOf<unknown>(response).data).toEqual({ accepted: true });
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(ctx.mail.sent.length).toBe(before);
     });

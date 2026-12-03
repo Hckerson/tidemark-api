@@ -9,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
     EMAIL_ALREADY_VERIFIED,
+    EMAIL_CHANGE_UNVERIFIED_ONLY,
     EMAIL_VERIFICATION_TTL_SECONDS,
     USER_NOT_FOUND,
     VERIFY_LINK_INVALID,
@@ -16,7 +17,10 @@ import {
 } from '@common/enums/auth';
 import { EMAIL_VERIFICATION_KEY_PREFIX } from '@common/enums/cache';
 import { MAILER, type Mailer } from '@common/mail';
+import { UserAccountStatus } from 'generated/prisma/enums';
+import type { AuthUser } from '@common/security';
 import { UsersService } from '@core/users/users.service';
+import type { SessionUser } from '@core/users/dto';
 import { AUDIT_ACTIONS, AUDIT_TARGETS } from '@core/audit/audit-actions';
 import { actorOf, AuditService } from '@core/audit/audit.service';
 import { OneTimeTokenService } from './one-time-token.service';
@@ -67,6 +71,37 @@ export class EmailVerificationService {
             throw new ConflictException(EMAIL_ALREADY_VERIFIED);
         }
         await this.send({ userId: account.id, email: account.email });
+    }
+
+    async changeAddress(caller: AuthUser, email: string): Promise<SessionUser> {
+        const account = await this.users.findForSession(caller.id);
+        if (!account) throw new NotFoundException(USER_NOT_FOUND);
+        if (
+            account.emailVerifiedAt ||
+            account.status !== UserAccountStatus.PENDING
+        ) {
+            throw new ConflictException(EMAIL_CHANGE_UNVERIFIED_ONLY);
+        }
+
+        const address = email.trim().toLowerCase();
+        if (address === account.email) {
+            await this.send({ userId: account.id, email: address });
+            return account;
+        }
+
+        const changed = await this.users.changeUnverifiedEmail(
+            account.id,
+            address,
+        );
+        await this.audit.record({
+            action: AUDIT_ACTIONS.emailChanged,
+            actor: actorOf(caller),
+            target: { type: AUDIT_TARGETS.user, id: account.id },
+            before: { email: account.email },
+            after: { email: address },
+        });
+        await this.send({ userId: changed.id, email: changed.email });
+        return changed;
     }
 
     async confirm(token: string): Promise<VerificationResult> {

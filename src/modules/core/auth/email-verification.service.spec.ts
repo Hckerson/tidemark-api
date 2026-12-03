@@ -4,6 +4,7 @@ import { CacheService } from '@common/cache/cache.service';
 import type { Mailer, MailMessage } from '@common/mail';
 import type { ReadinessService } from '@common/observability/readiness.service';
 import type { UsersService } from '@core/users/users.service';
+import type { AuditService } from '@core/audit/audit.service';
 import { EmailVerificationService } from './email-verification.service';
 import { OneTimeTokenService } from './one-time-token.service';
 
@@ -12,6 +13,7 @@ const setup = () => {
         id: 'usr_1',
         email: 'ada@example.com',
         emailVerifiedAt: null as Date | null,
+        status: 'PENDING' as string,
     };
     const sent: MailMessage[] = [];
     const markEmailVerified = jest.fn(() => {
@@ -21,6 +23,10 @@ const setup = () => {
     const users = {
         findForSession: jest.fn(() => Promise.resolve(account)),
         markEmailVerified,
+        changeUnverifiedEmail: jest.fn((_id: string, email: string) => {
+            account.email = email;
+            return Promise.resolve(account);
+        }),
     } as unknown as UsersService;
     const config = {
         get: (key: string) =>
@@ -39,6 +45,7 @@ const setup = () => {
         tokens,
         config,
         mailer,
+        { record: jest.fn() } as unknown as AuditService,
     );
     const tokenFrom = () =>
         sent.at(-1)?.text.match(/\/auth\/verify\/([\w-]+)/)?.[1] ?? '';
@@ -101,5 +108,52 @@ describe('EmailVerificationService', () => {
         await expect(verification.resend(account.id)).rejects.toBeInstanceOf(
             ConflictException,
         );
+    });
+
+    describe('correcting a mistyped address', () => {
+        const caller = {
+            id: 'usr_1',
+            email: 'ada@example.com',
+            name: 'Ada',
+            role: 'USER',
+        } as never;
+
+        it('moves the address, mails the new one and kills the old link', async () => {
+            const { verification, account, sent, tokenFrom } = setup();
+            await verification.send({
+                userId: account.id,
+                email: account.email,
+            });
+            const oldLink = tokenFrom();
+
+            await verification.changeAddress(caller, ' Ada.L@Example.com ');
+
+            expect(account.email).toBe('ada.l@example.com');
+            expect(sent.at(-1)?.to).toBe('ada.l@example.com');
+            await expect(verification.confirm(oldLink)).rejects.toBeInstanceOf(
+                GoneException,
+            );
+            await expect(
+                verification.confirm(tokenFrom()),
+            ).resolves.toMatchObject({ alreadyVerified: false });
+        });
+
+        it('refuses once the email is verified', async () => {
+            const { verification, account } = setup();
+            account.emailVerifiedAt = new Date();
+
+            await expect(
+                verification.changeAddress(caller, 'other@example.com'),
+            ).rejects.toBeInstanceOf(ConflictException);
+        });
+
+        it('refuses an account that is not pending', async () => {
+            const { verification, account } = setup();
+            account.status = 'ACTIVE';
+
+            await expect(
+                verification.changeAddress(caller, 'other@example.com'),
+            ).rejects.toBeInstanceOf(ConflictException);
+        });
     });
 });

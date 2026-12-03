@@ -27,10 +27,12 @@ export class AuthService {
     ) {}
 
     async register(dto: RegisterDto): Promise<AuthResponse> {
-        const user = await this.usersService.create(
-            dto,
-            UserAccountStatus.PENDING,
-        );
+        const { termsVersion, ...account } = dto;
+        const user = await this.usersService.create(account, {
+            status: UserAccountStatus.PENDING,
+            termsVersion,
+            termsAcceptedAt: new Date(),
+        });
         this.verification.sendLater({ userId: user.id, email: user.email });
         return this.issue(user);
     }

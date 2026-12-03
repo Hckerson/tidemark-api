@@ -70,12 +70,14 @@ export class PasswordResetService {
         });
     }
 
-    async status(token: string): Promise<{ expiresAt: string }> {
-        const grant = await this.tokens.peek<ResetGrant>(
-            PASSWORD_RESET_KEY_PREFIX,
-            token,
+    async status(token: string): Promise<{ expiresAt: string; email: string }> {
+        const { grant, holder } = await this.verified(
+            await this.tokens.peek<ResetGrant>(
+                PASSWORD_RESET_KEY_PREFIX,
+                token,
+            ),
         );
-        return { expiresAt: (await this.verified(grant)).grant.expiresAt };
+        return { expiresAt: grant.expiresAt, email: holder.email };
     }
 
     async confirm(token: string, password: string): Promise<AuthResponse> {

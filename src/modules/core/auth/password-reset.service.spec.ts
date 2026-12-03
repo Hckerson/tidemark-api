@@ -4,6 +4,7 @@ import { CacheService } from '@common/cache/cache.service';
 import type { Mailer, MailMessage } from '@common/mail';
 import type { ReadinessService } from '@common/observability/readiness.service';
 import type { UsersService } from '@core/users/users.service';
+import type { AuditService } from '@core/audit/audit.service';
 import type { AuthService } from './auth.service';
 import { OneTimeTokenService } from './one-time-token.service';
 import { PasswordResetService } from './password-reset.service';
@@ -50,6 +51,7 @@ const setup = () => {
         tokens,
         config,
         mailer,
+        { record: jest.fn() } as unknown as AuditService,
     );
     const tokenFrom = () =>
         sent.at(-1)?.text.match(/\/auth\/reset\/([\w-]+)/)?.[1] ?? '';
@@ -66,9 +68,9 @@ describe('PasswordResetService', () => {
         expect(sent[0].to).toBe(account.email);
         expect(sent[0].text).toContain('http://app.test/auth/reset/');
         expect(sent[0].text).toContain('1 hour');
-        await expect(resets.status(tokenFrom())).resolves.toHaveProperty(
-            'expiresAt',
-        );
+        await expect(resets.status(tokenFrom())).resolves.toMatchObject({
+            email: account.email,
+        });
     });
 
     it('sends nothing for an unknown email, and says nothing about it', async () => {

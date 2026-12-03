@@ -52,13 +52,15 @@ export class UsersService {
 
     async create(
         dto: CreateUserDto,
-        status?: UserAccountStatus,
+        extra: Partial<
+            Pick<User, 'status' | 'termsVersion' | 'termsAcceptedAt'>
+        > = {},
     ): Promise<UserResponse> {
         const { password, ...rest } = dto;
         const passwordHash = await PasswordUtil.hash(password);
         const created = await this.userRepo
             .create({
-                data: { ...rest, passwordHash, status },
+                data: { ...rest, ...extra, passwordHash },
                 select: userSelect,
             })
             .catch(translateRepoError);
@@ -97,6 +99,19 @@ export class UsersService {
                     passwordHash: await PasswordUtil.hash(password),
                     sessionVersion: sessionVersion + 1,
                 },
+                select: sessionUserSelect,
+            })
+            .catch(translateRepoError);
+    }
+
+    async changeUnverifiedEmail(
+        id: string,
+        email: string,
+    ): Promise<SessionUser> {
+        return this.userRepo
+            .update({
+                where: { id },
+                data: { email },
                 select: sessionUserSelect,
             })
             .catch(translateRepoError);

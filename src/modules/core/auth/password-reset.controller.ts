@@ -10,6 +10,7 @@ import {
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiEnvelope } from '@common/decorators/api-envelope.decorator';
+import { ACCEPTED, AcceptedDto } from '@common/dto';
 import { RESET_LINK_INVALID } from '@common/enums/auth';
 import {
     AUTH_THROTTLE_LIMIT,
@@ -38,10 +39,11 @@ export class PasswordResetController {
     @ApiOperation({
         summary: 'Email a reset link if an account exists; always answers 202',
     })
-    @ApiResponse({ status: 202, description: 'Accepted' })
+    @ApiEnvelope(AcceptedDto, { status: 202 })
     @ApiResponse({ status: 429, description: 'Too many requests' })
-    request(@Body() dto: PasswordResetRequestDto): void {
+    request(@Body() dto: PasswordResetRequestDto): AcceptedDto {
         this.resets.request(dto.email);
+        return ACCEPTED;
     }
 
     @Get(':token')
