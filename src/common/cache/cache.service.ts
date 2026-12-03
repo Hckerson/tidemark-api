@@ -58,6 +58,14 @@ export class CacheService implements OnModuleDestroy {
         });
     }
 
+    async take<T>(key: string): Promise<T | null> {
+        const raw = this.redis
+            ? await this.redis.getdel(key)
+            : await this.getRaw(key);
+        if (!this.redis) this.memory.delete(key);
+        return raw === null ? null : (JSON.parse(raw) as T);
+    }
+
     async getCounter(key: string): Promise<number> {
         const raw = await this.getRaw(key);
         const parsed = raw ? Number.parseInt(raw, 10) : 0;

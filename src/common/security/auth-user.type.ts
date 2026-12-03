@@ -4,6 +4,7 @@ export interface JwtPayload {
     email: string;
     sub: string;
     role: UserRole;
+    ver: number;
 }
 
 export interface AuthUser {
@@ -11,4 +12,15 @@ export interface AuthUser {
     name: string;
     email: string;
     role: UserRole;
+}
+
+export interface VerifiedJwt extends Omit<JwtPayload, 'ver'> {
+    ver?: number;
+    jti?: string;
+    exp: number;
+}
+
+export interface AuthSession extends AuthUser {
+    tokenId: string;
+    expiresAt: number;
 }

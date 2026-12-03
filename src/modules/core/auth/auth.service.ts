@@ -1,31 +1,66 @@
+import { randomUUID } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
-import { UserRole } from 'generated/prisma/client';
+import { UserAccountStatus, UserRole } from 'generated/prisma/client';
 import { PasswordUtil } from '@lib/password';
-import type { JwtPayload } from '@common/security';
+import type { AuthSession, JwtPayload } from '@common/security';
+import { TokenRevocationService } from './token-revocation.service';
+import { EmailVerificationService } from './email-verification.service';
 import { UsersService } from '@core/users/users.service';
 import type { AuthResponse } from './types/auth.types';
 import { LoginDto, RegisterDto } from './dto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+
+interface TokenSubject {
+    id: string;
+    email: string;
+    role: UserRole;
+    sessionVersion?: number;
+}
 
 @Injectable()
 export class AuthService {
     constructor(
         private readonly jwtService: JwtService,
         private readonly usersService: UsersService,
+        private readonly revocations: TokenRevocationService,
+        private readonly verification: EmailVerificationService,
     ) {}
 
     async register(dto: RegisterDto): Promise<AuthResponse> {
-        const user = await this.usersService.create(dto);
-        const accessToken = this.generateToken(user);
-
-        return { user: this.toAuthUser(user), accessToken };
+        const user = await this.usersService.create(
+            dto,
+            UserAccountStatus.PENDING,
+        );
+        this.verification.sendLater({ userId: user.id, email: user.email });
+        return this.issue(user);
     }
 
     async login(dto: LoginDto): Promise<AuthResponse> {
-        const user = await this.authenticateUser(dto.email, dto.password);
-        const accessToken = this.generateToken(user);
+        return this.issue(await this.authenticateUser(dto.email, dto.password));
+    }
 
-        return { user: this.toAuthUser(user), accessToken };
+    issue(user: TokenSubject & { fullName: string }): AuthResponse {
+        return {
+            user: this.toAuthUser(user),
+            accessToken: this.generateToken(user),
+        };
+    }
+
+    async refresh(session: AuthSession): Promise<AuthResponse> {
+        const holder = await this.usersService.findForSession(session.id);
+        if (!holder) throw new UnauthorizedException();
+
+        const renewed = this.issue(holder);
+        await this.logout(session);
+        return renewed;
+    }
+
+    async logoutEverywhere(session: AuthSession): Promise<void> {
+        await this.usersService.revokeSessions(session, session.id);
+    }
+
+    async logout({ tokenId, expiresAt }: AuthSession): Promise<void> {
+        await this.revocations.revoke(tokenId, expiresAt);
     }
 
     private toAuthUser(user: {
@@ -42,17 +77,14 @@ export class AuthService {
         };
     }
 
-    private generateToken(user: {
-        id: string;
-        email: string;
-        role: UserRole;
-    }): string {
+    private generateToken(user: TokenSubject): string {
         const payload: JwtPayload = {
             sub: user.id,
             email: user.email,
             role: user.role,
+            ver: user.sessionVersion ?? 0,
         };
-        return this.jwtService.sign(payload);
+        return this.jwtService.sign(payload, { jwtid: randomUUID() });
     }
 
     private async authenticateUser(email: string, password: string) {

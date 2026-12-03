@@ -11,6 +11,12 @@ import { AuthController } from './auth.controller';
 import { PassportModule } from '@nestjs/passport';
 import { UsersModule } from '@core/users/users.module';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { TokenRevocationService } from './token-revocation.service';
+import { OneTimeTokenService } from './one-time-token.service';
+import { PasswordResetService } from './password-reset.service';
+import { PasswordResetController } from './password-reset.controller';
+import { EmailVerificationService } from './email-verification.service';
+import { EmailVerificationController } from './email-verification.controller';
 
 @Module({
     imports: [
@@ -29,8 +35,19 @@ import { JwtStrategy } from './strategies/jwt.strategy';
             }),
         }),
     ],
-    providers: [AuthService, JwtStrategy],
-    controllers: [AuthController],
+    providers: [
+        AuthService,
+        JwtStrategy,
+        TokenRevocationService,
+        OneTimeTokenService,
+        PasswordResetService,
+        EmailVerificationService,
+    ],
+    controllers: [
+        AuthController,
+        PasswordResetController,
+        EmailVerificationController,
+    ],
     exports: [AuthService],
 })
 export class AuthModule {}
