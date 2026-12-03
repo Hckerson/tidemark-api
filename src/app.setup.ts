@@ -1,4 +1,4 @@
-import { HttpStatus, INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { API_PREFIX } from './openapi';
 import {
@@ -11,6 +11,7 @@ import { createMetricsMiddleware } from '@common/observability/metrics.middlewar
 import { MetricsService } from '@common/observability/metrics.service';
 import { HttpExceptionFilter } from '@common/filters/http-exception.filter';
 import { ResponseInterceptor } from '@common/interceptors/response.interceptor';
+import { validationPipe } from '@common/pipes/validation.pipe';
 
 export const configureApp = (app: INestApplication): void => {
     const config = app.get(ConfigService);
@@ -32,14 +33,7 @@ export const configureApp = (app: INestApplication): void => {
         exposedHeaders: [REQUEST_ID_HEADER],
     });
 
-    app.useGlobalPipes(
-        new ValidationPipe({
-            whitelist: true,
-            transform: true,
-            forbidNonWhitelisted: true,
-            errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
-        }),
-    );
+    app.useGlobalPipes(validationPipe);
 
     app.useGlobalFilters(new HttpExceptionFilter());
     app.useGlobalInterceptors(new ResponseInterceptor());

@@ -141,6 +141,38 @@ describe('UsersService.findOne', () => {
     });
 });
 
+describe('UsersService.findOneFor', () => {
+    it("refuses a member reading someone else's profile without looking it up", async () => {
+        const findUnique = jest.fn();
+        const service = await serviceWith({ findUnique });
+
+        await expect(
+            service.findOneFor(MEMBER, 'usr_2'),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(findUnique).not.toHaveBeenCalled();
+    });
+
+    it('lets a member read their own profile', async () => {
+        const service = await serviceWith({
+            findUnique: jest.fn().mockResolvedValue({ id: MEMBER.id }),
+        });
+
+        await expect(service.findOneFor(MEMBER, MEMBER.id)).resolves.toEqual({
+            id: MEMBER.id,
+        });
+    });
+
+    it('lets an admin read anyone', async () => {
+        const service = await serviceWith({
+            findUnique: jest.fn().mockResolvedValue({ id: 'usr_2' }),
+        });
+
+        await expect(service.findOneFor(ADMIN, 'usr_2')).resolves.toEqual({
+            id: 'usr_2',
+        });
+    });
+});
+
 describe('UsersService.update', () => {
     it('refuses to let a member edit someone else', async () => {
         const update = capturing();

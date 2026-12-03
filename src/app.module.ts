@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { MailModule } from '@common/mail';
+import { AuditModule } from '@core/audit/audit.module';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -24,6 +26,8 @@ import { validateEnv } from '@common/config/env.validation';
         PrismaModule,
         ObservabilityModule,
         CacheModule,
+        MailModule,
+        AuditModule,
         ThrottlerModule.forRootAsync({
             inject: [ConfigService, RedisThrottlerStorage],
             useFactory: (

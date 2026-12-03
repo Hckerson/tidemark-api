@@ -101,6 +101,283 @@
                 ]
             }
         },
+        "/api/auth/refresh": {
+            "post": {
+                "operationId": "AuthController_refresh",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AuthResponseDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Missing, invalid or revoked token"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Swap the calling token for a fresh one and revoke the old one",
+                "tags": [
+                    "auth"
+                ]
+            }
+        },
+        "/api/auth/logout": {
+            "post": {
+                "operationId": "AuthController_logout",
+                "parameters": [],
+                "responses": {
+                    "204": {
+                        "description": "Token revoked"
+                    },
+                    "401": {
+                        "description": "Missing, invalid or revoked token"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Revoke the access token that made the call",
+                "tags": [
+                    "auth"
+                ]
+            }
+        },
+        "/api/auth/password-reset": {
+            "post": {
+                "operationId": "PasswordResetController_request",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasswordResetRequestDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Accepted"
+                    },
+                    "429": {
+                        "description": "Too many requests"
+                    }
+                },
+                "summary": "Email a reset link if an account exists; always answers 202",
+                "tags": [
+                    "auth"
+                ]
+            }
+        },
+        "/api/auth/password-reset/{token}": {
+            "get": {
+                "operationId": "PasswordResetController_status",
+                "parameters": [
+                    {
+                        "name": "token",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/PasswordResetStatusDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "410": {
+                        "description": "This reset link has expired or was already used. Ask for a new one"
+                    }
+                },
+                "summary": "Check a reset link before asking for a password",
+                "tags": [
+                    "auth"
+                ]
+            },
+            "post": {
+                "operationId": "PasswordResetController_confirm",
+                "parameters": [
+                    {
+                        "name": "token",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasswordResetConfirmDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AuthResponseDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "410": {
+                        "description": "This reset link has expired or was already used. Ask for a new one"
+                    }
+                },
+                "summary": "Set a new password, end every other session, sign in",
+                "tags": [
+                    "auth"
+                ]
+            }
+        },
+        "/api/auth/verify-email/resend": {
+            "post": {
+                "operationId": "EmailVerificationController_resend",
+                "parameters": [],
+                "responses": {
+                    "202": {
+                        "description": "Accepted"
+                    },
+                    "409": {
+                        "description": "This email is already verified"
+                    },
+                    "429": {
+                        "description": "Too many requests"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Send a new verification email",
+                "tags": [
+                    "auth"
+                ]
+            }
+        },
+        "/api/auth/verify-email/{token}": {
+            "post": {
+                "operationId": "EmailVerificationController_confirm",
+                "parameters": [
+                    {
+                        "name": "token",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/EmailVerificationDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "410": {
+                        "description": "This verification link has expired or was already used. Send a new one"
+                    }
+                },
+                "summary": "Confirm an email address from its link",
+                "tags": [
+                    "auth"
+                ]
+            }
+        },
         "/api/users": {
             "post": {
                 "operationId": "UsersController_create",
@@ -308,6 +585,9 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "You can only view your own profile"
+                    },
                     "404": {
                         "description": "User not found"
                     }
@@ -317,7 +597,7 @@
                         "bearer": []
                     }
                 ],
-                "summary": "Get user by ID",
+                "summary": "Get user by ID (self or Admin)",
                 "tags": [
                     "users"
                 ]
@@ -730,6 +1010,59 @@
                     "password"
                 ]
             },
+            "PasswordResetRequestDto": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "example": "john@example.com"
+                    }
+                },
+                "required": [
+                    "email"
+                ]
+            },
+            "PasswordResetStatusDto": {
+                "type": "object",
+                "properties": {
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "expiresAt"
+                ]
+            },
+            "PasswordResetConfirmDto": {
+                "type": "object",
+                "properties": {
+                    "password": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 72
+                    }
+                },
+                "required": [
+                    "password"
+                ]
+            },
+            "EmailVerificationDto": {
+                "type": "object",
+                "properties": {
+                    "emailVerifiedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "alreadyVerified": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "emailVerifiedAt",
+                    "alreadyVerified"
+                ]
+            },
             "UserResponseDto": {
                 "type": "object",
                 "properties": {
@@ -782,6 +1115,11 @@
                         "type": "string",
                         "format": "date-time",
                         "nullable": true
+                    },
+                    "emailVerifiedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
                     }
                 },
                 "required": [
@@ -795,7 +1133,8 @@
                     "status",
                     "createdAt",
                     "updatedAt",
-                    "lastActive"
+                    "lastActive",
+                    "emailVerifiedAt"
                 ]
             },
             "CreateUserDto": {
@@ -989,6 +1328,16 @@
                     "timestamp": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "errors": {
+                        "type": "object",
+                        "description": "Validation messages keyed by field path (dot-separated for nested fields); present on 422 validation failures",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
                     }
                 },
                 "required": [

@@ -6,6 +6,7 @@ import { PasswordUtil } from '@lib/password';
 import {
     ADMIN_ONLY_FIELDS,
     OWN_PROFILE_ONLY,
+    OWN_PROFILE_READ_ONLY,
     PASSWORD_MAX_LENGTH,
     USER_EXISTS,
 } from '@common/enums/auth';
@@ -90,7 +91,7 @@ describe('API HTTP pipeline (e2e)', () => {
             .expect(HttpStatus.CONFLICT);
         expect((dup.body as { message: string }).message).toBe(USER_EXISTS);
 
-        await request(ctx.httpServer)
+        const tooLong = await request(ctx.httpServer)
             .post('/api/auth/register')
             .send({
                 ...payload,
@@ -98,6 +99,9 @@ describe('API HTTP pipeline (e2e)', () => {
                 password: 'x'.repeat(PASSWORD_MAX_LENGTH + 1),
             })
             .expect(HttpStatus.UNPROCESSABLE_ENTITY);
+        expect(
+            Object.keys((tooLong.body as { errors: object }).errors),
+        ).toEqual(['password']);
 
         const me = await request(ctx.httpServer)
             .get('/api/users/me')
@@ -167,6 +171,14 @@ describe('API HTTP pipeline (e2e)', () => {
             .expect(HttpStatus.FORBIDDEN);
         expect((editOther.body as { message: string }).message).toBe(
             OWN_PROFILE_ONLY,
+        );
+
+        const readOther = await request(ctx.httpServer)
+            .get(`/api/users/${randomUUID()}`)
+            .set('Authorization', `Bearer ${accessToken}`)
+            .expect(HttpStatus.FORBIDDEN);
+        expect((readOther.body as { message: string }).message).toBe(
+            OWN_PROFILE_READ_ONLY,
         );
 
         await request(ctx.httpServer)

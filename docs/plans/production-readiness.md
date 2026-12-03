@@ -1,6 +1,8 @@
-# Production Readiness Plan — `nest-setup`
+# Production Readiness Plan — Tidemark API
 
 `Phases 0–8 done` · 2026-11-26 · branch `feat/production-readiness` off `development`
+
+Carried out in `nest-setup`, the starter this API was ported from, so the commits, the branch and the `go/setup` and `next-setup` references below belong to that repo. The cross-backend parity goal does not carry over: Tidemark has one backend, and `../frontend` checks its contract against this repo's `openapi.json` with `pnpm contract:check`.
 
 ## 1. Thesis
 

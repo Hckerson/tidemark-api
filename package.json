@@ -1,7 +1,7 @@
 {
   "name": "tidemark-api",
   "version": "0.0.1",
-  "description": "NestJS + Prisma API starter with a layered architecture and a published OpenAPI contract.",
+  "description": "Tidemark API: which ad spend led to a sale, and whether the budget is on pace.",
   "author": "",
   "private": true,
   "license": "UNLICENSED",

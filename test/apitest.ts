@@ -17,6 +17,7 @@ import { RECORD_NOT_FOUND, UNIQUE_VIOLATION } from '@common/enums/prisma';
 import { MetricsService } from '@common/observability/metrics.service';
 import { ReadinessService } from '@common/observability/readiness.service';
 import { HttpStatus } from '@nestjs/common';
+import { MAILER, type Mailer, type MailMessage } from '@common/mail';
 
 export interface TestKeyPair {
     privateKeyB64: string;
@@ -77,6 +78,8 @@ export class InMemoryUserRepo {
             bio: partial.bio ?? null,
             role: partial.role ?? UserRole.USER,
             status: partial.status ?? UserAccountStatus.ACTIVE,
+            emailVerifiedAt: partial.emailVerifiedAt ?? null,
+            sessionVersion: partial.sessionVersion ?? 0,
             createdAt: now,
             updatedAt: partial.updatedAt ?? now,
             lastActive: partial.lastActive ?? now,
@@ -124,6 +127,7 @@ export class InMemoryUserRepo {
             email: string;
             passwordHash: string;
             role?: UserRole;
+            status?: UserAccountStatus;
             phoneNumber?: string;
             bio?: string;
         };
@@ -197,10 +201,33 @@ export class InMemoryUserRepo {
     }
 }
 
+export class CapturingMailer implements Mailer {
+    readonly sent: MailMessage[] = [];
+
+    send(message: MailMessage): Promise<void> {
+        this.sent.push(message);
+        return Promise.resolve();
+    }
+
+    async linkTo(to: string, path: string): Promise<string> {
+        for (let attempt = 0; attempt < 50; attempt += 1) {
+            const link = [...this.sent]
+                .reverse()
+                .filter((message) => message.to === to)
+                .map((message) => message.text.match(/https?:\/\/\S+/)?.[0])
+                .find((url) => url?.includes(path));
+            if (link) return link.slice(link.lastIndexOf('/') + 1);
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        throw new Error(`No mail to ${to} with a ${path} link`);
+    }
+}
+
 export interface TestAppContext {
     app: INestApplication<App>;
     httpServer: App;
     userRepo?: InMemoryUserRepo;
+    mail: CapturingMailer;
     metrics: MetricsService;
     readiness: ReadinessService;
     close: () => Promise<void>;
@@ -238,7 +265,10 @@ export const bootTestApp = async (options?: {
     const { AppModule } = jest.requireActual<{
         AppModule: typeof AppModuleClass;
     }>('../src/app.module');
-    const builder = Test.createTestingModule({ imports: [AppModule] });
+    const mail = new CapturingMailer();
+    const builder = Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(MAILER)
+        .useValue(mail);
     let userRepo: InMemoryUserRepo | undefined;
 
     if (options?.inMemory) {
@@ -263,6 +293,7 @@ export const bootTestApp = async (options?: {
         app,
         httpServer: app.getHttpServer(),
         userRepo,
+        mail,
         metrics: app.get(MetricsService),
         readiness: app.get(ReadinessService),
         close: async () => {

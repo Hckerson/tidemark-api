@@ -14,6 +14,7 @@ import { uuidPipe } from '@common/pipes/uuid.pipe';
 import {
     ADMIN_ONLY_FIELDS,
     OWN_PROFILE_ONLY,
+    OWN_PROFILE_READ_ONLY,
     USER_EXISTS,
     USER_NOT_FOUND,
 } from '@common/enums/auth';
@@ -73,12 +74,13 @@ export class UsersController {
 
     @Get(':id')
     @UseGuards(JwtAuthGuard)
-    @ApiOperation({ summary: 'Get user by ID' })
+    @ApiOperation({ summary: 'Get user by ID (self or Admin)' })
     @ApiParam({ name: 'id', format: 'uuid' })
     @ApiEnvelope(UserResponseDto)
+    @ApiResponse({ status: 403, description: OWN_PROFILE_READ_ONLY })
     @ApiResponse({ status: 404, description: USER_NOT_FOUND })
-    findOne(@Param('id', uuidPipe) id: string) {
-        return this.usersService.findOne(id);
+    findOne(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string) {
+        return this.usersService.findOneFor(user, id);
     }
 
     @Patch(':id')

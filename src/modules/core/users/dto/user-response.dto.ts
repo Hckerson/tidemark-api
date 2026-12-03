@@ -35,6 +35,9 @@ export class UserResponseDto {
 
     @ApiProperty({ type: String, format: 'date-time', nullable: true })
     lastActive: string | null;
+
+    @ApiProperty({ type: String, format: 'date-time', nullable: true })
+    emailVerifiedAt: string | null;
 }
 
 export const userSelect = {
@@ -49,7 +52,17 @@ export const userSelect = {
     createdAt: true,
     updatedAt: true,
     lastActive: true,
+    emailVerifiedAt: true,
 } as const satisfies Record<keyof UserResponseDto, true>;
+
+export const sessionUserSelect = {
+    ...userSelect,
+    sessionVersion: true,
+} as const;
+
+export type SessionUser = Prisma.UserGetPayload<{
+    select: typeof sessionUserSelect;
+}>;
 
 export type UserResponse = Prisma.UserGetPayload<{
     select: typeof userSelect;
