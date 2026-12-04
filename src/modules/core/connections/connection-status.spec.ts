@@ -64,7 +64,7 @@ describe('connection states (BR09)', () => {
 describe('Delayed is computed on read (A16)', () => {
     const healthy = (
         lastSucceededAt: Date | null,
-        provider = ConnectionProvider.SANDBOX,
+        provider: ConnectionProvider = ConnectionProvider.SANDBOX,
     ) => ({
         status: HEALTHY,
         provider,

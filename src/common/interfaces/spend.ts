@@ -20,4 +20,6 @@ export interface SpendRow {
     spendMinor: bigint;
     impressions: number;
     clicks: number;
+    claimedConversions?: number;
+    claimedRevenueMinor?: bigint;
 }

@@ -599,20 +599,23 @@ export class InMemoryConnections {
     }
 
     private campaignTotals(workspaceId: string, filter: SpendFilter) {
+        const connectionOf = (id: string) =>
+            this.connections.find((k) => k.id === id) as Connection;
         return this.campaigns
-            .filter((c) => c.workspaceId === workspaceId)
+            .filter(
+                (c) =>
+                    c.workspaceId === workspaceId &&
+                    connectionOf(c.connectionId).status !==
+                        ConnectionStatus.DISCONNECTED,
+            )
             .map((c) => {
-                const connection = this.connections.find(
-                    (k) => k.id === c.connectionId,
-                ) as Connection;
                 const ads = new Set(this.liveAdIds(workspaceId, c.id));
                 return {
                     id: c.id,
                     connectionId: c.connectionId,
                     name: c.name,
                     status: c.status,
-                    currency: connection.currency,
-                    status_: connection.status,
+                    currency: connectionOf(c.connectionId).currency,
                     ...this.total(
                         this.spend.filter(
                             (s) => ads.has(s.adId) && inRange(s.date, filter),
@@ -620,8 +623,6 @@ export class InMemoryConnections {
                     ),
                 };
             })
-            .filter((c) => c.status_ !== ConnectionStatus.DISCONNECTED)
-            .map(({ status_: _hidden, ...rest }) => rest)
             .sort(
                 (a, b) =>
                     b.spendMinor - a.spendMinor || a.name.localeCompare(b.name),

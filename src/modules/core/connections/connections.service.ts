@@ -310,7 +310,7 @@ export class ConnectionsService {
                 ConnectionStatus.HEALTHY,
                 DELAYED,
                 ConnectionStatus.ERROR,
-            ].includes(status as ConnectionStatus)
+            ].includes(status)
         ) {
             throw new ConflictException(STATUS_CHANGE_REFUSED);
         }

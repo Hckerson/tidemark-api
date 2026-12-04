@@ -298,19 +298,22 @@ export class SpendRepo {
         let written = 0;
         for (const batch of chunks(rows, SPEND_INGEST_BATCH)) {
             written += await tx.$executeRaw`
-                INSERT INTO "SpendDaily" (id, "workspaceId", "adId", date, "spendMinor", currency, impressions, clicks, provisional, "syncRunId")
-                SELECT gen_random_uuid()::text, ${connection.workspaceId}, r.ad, r.day, r.spend, ${connection.currency}, r.imp, r.clk,
+                INSERT INTO "SpendDaily" (id, "workspaceId", "adId", date, "spendMinor", currency, impressions, clicks, "claimedConversions", "claimedRevenueMinor", provisional, "syncRunId")
+                SELECT gen_random_uuid()::text, ${connection.workspaceId}, r.ad, r.day, r.spend, ${connection.currency}, r.imp, r.clk, r.conv, r.claimed,
                     ${provisionalFrom}::date IS NOT NULL AND r.day >= ${provisionalFrom}::date, ${syncRunId}
                 FROM unnest(
                     ${batch.map((r) => adIds.get(r.adExternalId) as string)}::text[],
                     ${batch.map((r) => r.date)}::date[],
                     ${batch.map((r) => r.spendMinor.toString())}::bigint[],
                     ${batch.map((r) => r.impressions)}::int[],
-                    ${batch.map((r) => r.clicks)}::int[]
-                ) AS r(ad, day, spend, imp, clk)
+                    ${batch.map((r) => r.clicks)}::int[],
+                    ${batch.map((r) => r.claimedConversions ?? 0)}::int[],
+                    ${batch.map((r) => (r.claimedRevenueMinor ?? 0n).toString())}::bigint[]
+                ) AS r(ad, day, spend, imp, clk, conv, claimed)
                 ON CONFLICT ("adId", date) DO UPDATE SET
                     "spendMinor" = EXCLUDED."spendMinor", currency = EXCLUDED.currency,
                     impressions = EXCLUDED.impressions, clicks = EXCLUDED.clicks,
+                    "claimedConversions" = EXCLUDED."claimedConversions", "claimedRevenueMinor" = EXCLUDED."claimedRevenueMinor",
                     provisional = EXCLUDED.provisional, "syncRunId" = EXCLUDED."syncRunId"`;
         }
         return written;

@@ -51,6 +51,29 @@ enum ConnectionKind {
 enum ConnectionProvider {
   SANDBOX
   CSV
+  INGEST_API
+}
+
+enum ClickIdKind {
+  GCLID
+  FBCLID
+  TTCLID
+  MSCLKID
+  LI_FAT_ID
+}
+
+enum MatchedBy {
+  CLICK_ID
+  UTM_ID
+  UTM_NAME
+  NONE
+}
+
+enum TouchPosition {
+  ONLY
+  FIRST
+  MIDDLE
+  LAST
 }
 
 enum AdChannel {
@@ -125,6 +148,7 @@ model User {
   transfersFrom   OwnershipTransfer[]  @relation("TransferFrom")
   transfersTo     OwnershipTransfer[]  @relation("TransferTo")
   connections     Connection[]
+  ingestKeys      IngestKey[]
   credentials     ProviderCredential[]
   syncRequests    SyncRun[]
   spendImports    SpendImport[]
@@ -146,6 +170,7 @@ model Workspace {
   updatedAt        DateTime         @updatedAt
   deletedAt        DateTime?
 
+  lookbackDays       Int         @default(30)
   conversionSourceId String?     @unique
   conversionSource   Connection? @relation("ConversionSource", fields: [conversionSourceId], references: [id], onDelete: SetNull)
 
@@ -162,6 +187,11 @@ model Workspace {
   ads          Ad[]
   spend        SpendDaily[]
   spendImports SpendImport[]
+  sales        Sale[]
+  touchpoints  Touchpoint[]
+  attributions SaleAttribution[]
+  credit       CreditDaily[]
+  ingestKeys   IngestKey[]
 }
 
 model WorkspaceSlugAlias {
@@ -269,6 +299,9 @@ model Connection {
   adGroups      AdGroup[]
   ads           Ad[]
   spendImports  SpendImport[]
+  sales         Sale[]
+  ingestKeys    IngestKey[]
+  credit        CreditDaily[]
 
   @@unique([workspaceId, provider, externalAccountId])
   @@index([status, purgeAfter])
@@ -331,7 +364,12 @@ model Campaign {
   status       DeliveryStatus
   createdAt    DateTime       @default(now())
 
-  adGroups AdGroup[]
+  adGroups     AdGroup[]
+  touchpoints  Touchpoint[]
+  attributions SaleAttribution[]
+  credit       CreditDaily[]
+  salesStarted Sale[]            @relation("StartedBy")
+  salesClosed  Sale[]            @relation("ClosedBy")
 
   @@unique([connectionId, externalId])
   @@index([workspaceId])
@@ -369,26 +407,31 @@ model Ad {
   status       DeliveryStatus
   createdAt    DateTime       @default(now())
 
-  spend SpendDaily[]
+  spend        SpendDaily[]
+  touchpoints  Touchpoint[]
+  attributions SaleAttribution[]
 
   @@unique([connectionId, externalId])
   @@index([adGroupId])
 }
 
 model SpendDaily {
-  id          String    @id @default(uuid())
-  workspaceId String
-  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  adId        String
-  ad          Ad        @relation(fields: [adId], references: [id], onDelete: Cascade)
-  date        DateTime  @db.Date
-  spendMinor  BigInt
-  currency    String
-  impressions Int       @default(0)
-  clicks      Int       @default(0)
-  provisional Boolean   @default(false)
-  syncRunId   String?
-  syncRun     SyncRun?  @relation(fields: [syncRunId], references: [id], onDelete: SetNull)
+  id                  String    @id @default(uuid())
+  workspaceId         String
+  workspace           Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  adId                String
+  ad                  Ad        @relation(fields: [adId], references: [id], onDelete: Cascade)
+  date                DateTime  @db.Date
+  spendMinor          BigInt
+  currency            String
+  impressions         Int       @default(0)
+  clicks              Int       @default(0)
+  provisional         Boolean   @default(false)
+  /// Platform-claimed results, for reconciliation only; never summed into credit (BR29)
+  claimedConversions  Int       @default(0)
+  claimedRevenueMinor BigInt    @default(0)
+  syncRunId           String?
+  syncRun             SyncRun?  @relation(fields: [syncRunId], references: [id], onDelete: SetNull)
 
   @@unique([adId, date])
   @@index([workspaceId, date])
@@ -411,4 +454,122 @@ model SpendImport {
   createdAt    DateTime   @default(now())
 
   @@unique([connectionId, sha256])
+}
+
+/// An order from the business's own records (BR06)
+model Sale {
+  id                  String     @id @default(uuid())
+  workspaceId         String
+  workspace           Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId        String
+  connection          Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  externalId          String
+  occurredAt          DateTime
+  /// The workspace day of occurredAt (BR22), the rollup key
+  day                 DateTime   @db.Date
+  amountMinor         BigInt
+  refundedMinor       BigInt     @default(0)
+  refundedAt          DateTime?
+  currency            String
+  reference           String?
+  /// HMAC-SHA256 of the normalised customer identifier; the raw value is never stored (A18)
+  customerKey         String
+  startedByCampaignId String?
+  startedByCampaign   Campaign?  @relation("StartedBy", fields: [startedByCampaignId], references: [id], onDelete: SetNull)
+  closedByCampaignId  String?
+  closedByCampaign    Campaign?  @relation("ClosedBy", fields: [closedByCampaignId], references: [id], onDelete: SetNull)
+  attributedAt        DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  attributions SaleAttribution[]
+
+  @@unique([connectionId, externalId])
+  @@index([workspaceId, day])
+  @@index([workspaceId, customerKey, occurredAt])
+}
+
+model Touchpoint {
+  id          String       @id @default(uuid())
+  workspaceId String
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  externalId  String
+  customerKey String
+  occurredAt  DateTime
+  clickIdKind ClickIdKind?
+  clickId     String?
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  utmContent  String?
+  utmTerm     String?
+  utmId       String?
+  campaignId  String?
+  campaign    Campaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  adId        String?
+  ad          Ad?          @relation(fields: [adId], references: [id], onDelete: SetNull)
+  matchedBy   MatchedBy    @default(NONE)
+  createdAt   DateTime     @default(now())
+
+  attributions SaleAttribution[]
+
+  @@unique([workspaceId, externalId])
+  @@index([workspaceId, customerKey, occurredAt])
+  @@index([workspaceId, matchedBy])
+}
+
+/// Credit per counted touch per model; rows of one sale and model sum exactly to its net amount (BR07)
+model SaleAttribution {
+  id           String           @id @default(uuid())
+  workspaceId  String
+  workspace    Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  saleId       String
+  sale         Sale             @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  model        AttributionModel
+  touchpointId String
+  touchpoint   Touchpoint       @relation(fields: [touchpointId], references: [id], onDelete: Cascade)
+  campaignId   String
+  campaign     Campaign         @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  adId         String?
+  ad           Ad?              @relation(fields: [adId], references: [id], onDelete: SetNull)
+  position     TouchPosition
+  creditMinor  BigInt
+
+  @@unique([saleId, model, touchpointId])
+  @@index([workspaceId, model])
+}
+
+/// Rollup of credit per workspace day, sale source, campaign and model, rebuilt per day by the engine
+model CreditDaily {
+  id            String           @id @default(uuid())
+  workspaceId   String
+  workspace     Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  date          DateTime         @db.Date
+  connectionId  String
+  connection    Connection       @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  campaignId    String
+  campaign      Campaign         @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  model         AttributionModel
+  currency      String
+  creditedMinor BigInt
+  sales         Int
+
+  @@unique([workspaceId, date, connectionId, campaignId, model, currency])
+}
+
+model IngestKey {
+  id           String     @id @default(uuid())
+  workspaceId  String
+  workspace    Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId String
+  connection   Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  prefix       String
+  keyHash      String     @unique
+  createdById  String
+  createdBy    User       @relation(fields: [createdById], references: [id])
+  createdAt    DateTime   @default(now())
+  lastUsedAt   DateTime?
+  revokedAt    DateTime?
+
+  @@index([connectionId])
 }

@@ -33,6 +33,8 @@ const OPTIONAL = [
     'ad_id',
     'impressions',
     'clicks',
+    'conversions',
+    'conversion_value',
 ] as const;
 const COLUMNS: readonly string[] = [...REQUIRED, ...OPTIONAL];
 const AMOUNT = /^(\d+)(?:\.(\d+))?$/;
@@ -41,12 +43,12 @@ const COUNT = /^\d+$/;
 type Column = (typeof REQUIRED)[number] | (typeof OPTIONAL)[number];
 type Row = Partial<Record<Column, string>>;
 
-interface CsvRecord {
+export interface CsvRecord {
     line: number;
     cells: string[];
 }
 
-const records = (text: string): CsvRecord[] | CsvIssue => {
+export const records = (text: string): CsvRecord[] | CsvIssue => {
     const out: CsvRecord[] = [];
     let cells: string[] = [];
     let cell = '';
@@ -170,11 +172,19 @@ export const parseSpendCsv = (
                 'spend',
                 `Use a plain amount with up to ${exponent} decimal places`,
             );
-        for (const column of ['impressions', 'clicks'] as const) {
+        for (const column of ['impressions', 'clicks', 'conversions'] as const) {
             if (row[column] && !COUNT.test(row[column]))
                 issue(line, column, 'Use a whole number');
         }
-        if (!isCalendarDay(date) || spendMinor === null) continue;
+        const claimedRevenueMinor = toMinor(row.conversion_value || '0', exponent);
+        if (claimedRevenueMinor === null)
+            issue(
+                line,
+                'conversion_value',
+                `Use a plain amount with up to ${exponent} decimal places`,
+            );
+        if (!isCalendarDay(date) || spendMinor === null || claimedRevenueMinor === null)
+            continue;
 
         const campaignKey = keyOf(row.campaign_id, row.campaign_name as string);
         const groupKey = keyOf(
@@ -229,6 +239,8 @@ export const parseSpendCsv = (
             spendMinor,
             impressions: Number(row.impressions || 0),
             clicks: Number(row.clicks || 0),
+            claimedConversions: Number(row.conversions || 0),
+            claimedRevenueMinor,
         });
     }
 
