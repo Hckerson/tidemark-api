@@ -17,7 +17,10 @@ export interface InvitationDraft {
     expiresAt: Date;
 }
 
-export type InvitationWithWorkspace = Invitation & { workspace: Workspace };
+export type InvitationWithWorkspace = Invitation & {
+    workspace: Workspace;
+    invitedBy: { fullName: string };
+};
 
 const open = { acceptedAt: null, revokedAt: null } as const;
 
@@ -90,8 +93,23 @@ export class InvitationRepo {
                     expiresAt: { gt: now },
                     workspace: { deletedAt: null },
                 },
-                include: { workspace: true },
+                include: {
+                    workspace: true,
+                    invitedBy: { select: { fullName: true } },
+                },
             }),
+        );
+    }
+
+    /** The inviter's name for any invitation, open or not, so a dead link can say who to ask. */
+    inviterByToken(tokenHash: string): Promise<string | null> {
+        return repoCall('Failed to find invitation', () =>
+            this.prisma.invitation
+                .findUnique({
+                    where: { tokenHash },
+                    select: { invitedBy: { select: { fullName: true } } },
+                })
+                .then((row) => row?.invitedBy.fullName ?? null),
         );
     }
 

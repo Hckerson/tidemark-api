@@ -66,6 +66,11 @@ export const HOME_VIEW_NOT_ALLOWED =
 export const INVITATION_INVALID =
     'This invitation has expired, was revoked or was already used. Ask for a new one';
 
+export const invitationInvalid = (inviterName: string | null) =>
+    inviterName
+        ? `This invitation has expired, was revoked or was already used. Ask ${inviterName} for a new one`
+        : INVITATION_INVALID;
+
 export const INVITE_EMAIL_MISMATCH =
     'This invitation was sent to a different email. Sign out and continue as the invited email';
 

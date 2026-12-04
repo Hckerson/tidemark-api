@@ -45,4 +45,7 @@ export class InvitationPreviewDto {
 
     @ApiProperty({ format: 'date-time' })
     expiresAt: string;
+
+    @ApiProperty({ description: 'Who sent it, so the page can say who to ask' })
+    inviterName: string;
 }

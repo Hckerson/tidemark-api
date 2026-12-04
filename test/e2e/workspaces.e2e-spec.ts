@@ -4,7 +4,7 @@ import { UserRole } from 'generated/prisma/enums';
 import { PasswordUtil } from '@lib/password';
 import {
     ADMIN_LIMIT,
-    INVITATION_INVALID,
+    invitationInvalid,
     INVITE_EMAIL_MISMATCH,
     INVITE_PATH,
     WORKSPACE_NOT_FOUND,
@@ -132,7 +132,9 @@ describe('Workspaces, members and invitations (e2e)', () => {
         const preview = await request(ctx.httpServer)
             .get(`/api/invitations/${editorLink}`)
             .expect(HttpStatus.OK);
-        expect(bodyOf<{ role: string }>(preview).data.role).toBe('EDITOR');
+        expect(
+            bodyOf<{ role: string; inviterName: string }>(preview).data,
+        ).toMatchObject({ role: 'EDITOR', inviterName: 'owner' });
 
         const wrong = await as('viewer')
             .post(`/invitations/${editorLink}/accept`)
@@ -152,7 +154,9 @@ describe('Workspaces, members and invitations (e2e)', () => {
         const reused = await as('viewer')
             .post(`/invitations/${viewerLink}/accept`)
             .expect(HttpStatus.GONE);
-        expect(bodyOf<unknown>(reused).message).toBe(INVITATION_INVALID);
+        expect(bodyOf<unknown>(reused).message).toBe(
+            invitationInvalid('owner'),
+        );
 
         const members = await as('viewer')
             .get('/workspaces/acme-ltd/members')

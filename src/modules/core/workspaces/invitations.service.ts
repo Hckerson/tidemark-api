@@ -13,6 +13,7 @@ import {
     DAY_MS,
     INVITATION_EXPIRY_DAYS,
     INVITATION_INVALID,
+    invitationInvalid,
     INVITATION_NOT_FOUND,
     INVITE_EMAIL_MISMATCH,
     INVITE_PATH,
@@ -111,6 +112,7 @@ export class InvitationsService {
             role: invitation.role,
             email: invitation.email,
             expiresAt: invitation.expiresAt,
+            inviterName: invitation.invitedBy.fullName,
         };
     }
 
@@ -144,7 +146,13 @@ export class InvitationsService {
             hashToken(token),
             new Date(),
         );
-        if (!invitation) throw new GoneException(INVITATION_INVALID);
+        if (!invitation) {
+            throw new GoneException(
+                invitationInvalid(
+                    await this.invitations.inviterByToken(hashToken(token)),
+                ),
+            );
+        }
         return invitation;
     }
 }

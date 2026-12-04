@@ -258,7 +258,25 @@ export class InMemoryTenancy {
                 invitation && this.workspaces.get(invitation.workspaceId);
             return Promise.resolve(
                 invitation && workspace && !workspace.deletedAt
-                    ? { ...invitation, workspace }
+                    ? {
+                          ...invitation,
+                          workspace,
+                          invitedBy: {
+                              fullName:
+                                  this.userOf(invitation.invitedById)
+                                      ?.fullName ?? '',
+                          },
+                      }
+                    : null,
+            );
+        },
+        inviterByToken: (tokenHash: string) => {
+            const invitation = this.invitations.find(
+                (i) => i.tokenHash === tokenHash,
+            );
+            return Promise.resolve(
+                invitation
+                    ? (this.userOf(invitation.invitedById)?.fullName ?? null)
                     : null,
             );
         },
