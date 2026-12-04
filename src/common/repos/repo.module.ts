@@ -6,6 +6,8 @@ import { InvitationRepo } from './invitation.repo';
 import { OwnershipRepo } from './ownership.repo';
 import { ConnectionRepo } from './connection.repo';
 import { SpendRepo } from './spend.repo';
+import { SaleRepo } from './sale.repo';
+import { FxRepo } from './fx.repo';
 import { Global, Module } from '@nestjs/common';
 
 const repos = [
@@ -17,6 +19,8 @@ const repos = [
     OwnershipRepo,
     ConnectionRepo,
     SpendRepo,
+    SaleRepo,
+    FxRepo,
 ];
 
 @Global()

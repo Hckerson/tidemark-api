@@ -582,6 +582,34 @@
                             "default": 0,
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "sort",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "default": "createdAt",
+                            "type": "string",
+                            "enum": [
+                                "createdAt",
+                                "fullName",
+                                "email",
+                                "lastActive"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "dir",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "default": "asc",
+                            "type": "string",
+                            "enum": [
+                                "asc",
+                                "desc"
+                            ]
+                        }
                     }
                 ],
                 "responses": {
@@ -850,6 +878,1389 @@
                 ]
             }
         },
+        "/api/workspaces/health": {
+            "get": {
+                "operationId": "WorkspacesHealthController_health",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/WorkspaceHealthDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Health of every workspace I belong to, in one call (PG13)",
+                "tags": [
+                    "workspaces"
+                ]
+            }
+        },
+        "/api/connection-providers": {
+            "get": {
+                "operationId": "ConnectionProvidersController_list",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ConnectionProviderDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Providers this deployment can connect (PG12)",
+                "tags": [
+                    "connections"
+                ]
+            }
+        },
+        "/api/oauth/{provider}/callback": {
+            "get": {
+                "operationId": "OAuthController_callback",
+                "parameters": [
+                    {
+                        "name": "provider",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "code",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "state",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "error",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "303": {
+                        "description": "Redirect to the frontend"
+                    }
+                },
+                "summary": "Provider redirect URI; sends the browser back to PG12 with ?authorisation=&outcome=",
+                "tags": [
+                    "connections"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections": {
+            "get": {
+                "operationId": "ConnectionsController_list",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ConnectionDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Every connection with its state and activity (PG32)",
+                "tags": [
+                    "connections"
+                ]
+            },
+            "post": {
+                "operationId": "ConnectionsController_connect",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConnectAccountsDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ConnectionDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "409": {
+                        "description": "That account is already connected in this workspace"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Connect the chosen accounts; each starts Backfilling",
+                "tags": [
+                    "connections"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/authorisations": {
+            "post": {
+                "operationId": "ConnectionsController_start",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StartAuthorisationDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AuthorisationStartedDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Only a workspace Owner, Admin or the member who connected it can reconnect it"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Start consent (IC37); with connectionId, reconnect an Expired or Error connection",
+                "tags": [
+                    "connections"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/authorisations/{id}": {
+            "get": {
+                "operationId": "ConnectionsController_authorisation",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AuthorisationDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "This connection attempt has ended. Start again"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "The outcome of a consent attempt, for the person who started it",
+                "tags": [
+                    "connections"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/authorisations/{id}/accounts": {
+            "get": {
+                "operationId": "ConnectionsController_accounts",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ProviderAccountDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "409": {
+                        "description": "Access was not granted, so nothing can be connected"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "The accounts behind the granted login",
+                "tags": [
+                    "connections"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/manual": {
+            "post": {
+                "operationId": "ConnectionsController_createManual",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateManualConnectionDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ConnectionDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "A manual connection fed by uploaded files",
+                "tags": [
+                    "connections"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/{id}": {
+            "get": {
+                "operationId": "ConnectionsController_get",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ConnectionDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Connection not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "One connection; poll it for backfill progress",
+                "tags": [
+                    "connections"
+                ]
+            },
+            "patch": {
+                "operationId": "ConnectionsController_update",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateConnectionDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ConnectionDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "409": {
+                        "description": "This connection can't do that right now"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Pause or resume syncing",
+                "tags": [
+                    "connections"
+                ]
+            },
+            "delete": {
+                "operationId": "ConnectionsController_remove",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Disconnected"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Disconnect; data is deleted after the 30-day recovery window",
+                "tags": [
+                    "connections"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/{id}/sync": {
+            "post": {
+                "operationId": "ConnectionsController_resync",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/SyncRunDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "429": {
+                        "description": "A re-sync was requested recently. Try again in a few minutes"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Request a re-sync; returns the open run if one is running",
+                "tags": [
+                    "connections"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/{id}/reconnect": {
+            "post": {
+                "operationId": "ConnectionsController_reconnect",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReconnectDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ConnectionDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Only a workspace Owner, Admin or the member who connected it can reconnect it"
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Finish reconnecting with a granted authorisation; history is kept",
+                "tags": [
+                    "connections"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/{id}/spend-imports": {
+            "post": {
+                "operationId": "ConnectionsController_importSpend",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "filename",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "maxLength": 200,
+                            "example": "meta-november.csv",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "dryRun",
+                        "required": false,
+                        "in": "query",
+                        "description": "Validate only; nothing is written",
+                        "schema": {
+                            "default": false,
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "text/csv": {
+                            "schema": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/SpendImportResultDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "422": {
+                        "description": "The file has errors. Nothing was imported"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Import a spend CSV to a manual connection; all or nothing, dryRun validates only",
+                "tags": [
+                    "connections"
+                ]
+            },
+            "get": {
+                "operationId": "ConnectionsController_imports",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/SpendImportDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Files imported to this connection",
+                "tags": [
+                    "connections"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/conversion-source": {
+            "patch": {
+                "operationId": "WorkspaceSpendController_conversionSource",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConversionSourceDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ConnectionDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "422": {
+                        "description": "The conversion source must be a sale source"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Choose the sale source used for de-duplication (BR06)",
+                "tags": [
+                    "spend"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/campaigns": {
+            "get": {
+                "operationId": "WorkspaceSpendController_campaigns",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-01",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-30",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "campaignId",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "model",
+                        "required": false,
+                        "in": "query",
+                        "description": "Model for credited revenue; defaults to the workspace default",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "FIRST_TOUCH",
+                                "LAST_TOUCH",
+                                "LINEAR",
+                                "POSITION_BASED"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "default": "spendMinor",
+                            "type": "string",
+                            "enum": [
+                                "name",
+                                "spendMinor",
+                                "impressions",
+                                "clicks",
+                                "creditedRevenueMinor",
+                                "returnRatio"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "dir",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "default": "desc",
+                            "type": "string",
+                            "enum": [
+                                "asc",
+                                "desc"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 20,
+                            "type": "number"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "nextCursor from the previous page",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/CampaignPageDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Campaigns with spend totals for a period",
+                "tags": [
+                    "spend"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/campaigns/{id}": {
+            "get": {
+                "operationId": "WorkspaceSpendController_campaign",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-01",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-30",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "campaignId",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "model",
+                        "required": false,
+                        "in": "query",
+                        "description": "Model for credited revenue; defaults to the workspace default",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "FIRST_TOUCH",
+                                "LAST_TOUCH",
+                                "LINEAR",
+                                "POSITION_BASED"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/CampaignDetailDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Campaign not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "A campaign with its ad groups and ads, with spend",
+                "tags": [
+                    "spend"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/spend": {
+            "get": {
+                "operationId": "WorkspaceSpendController_daily",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-01",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-30",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "campaignId",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "model",
+                        "required": false,
+                        "in": "query",
+                        "description": "Model for credited revenue; defaults to the workspace default",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "FIRST_TOUCH",
+                                "LAST_TOUCH",
+                                "LINEAR",
+                                "POSITION_BASED"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/DailySpendDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Daily spend for a period, optionally for one campaign",
+                "tags": [
+                    "spend"
+                ]
+            }
+        },
         "/api/workspaces": {
             "post": {
                 "operationId": "WorkspacesController_create",
@@ -948,6 +2359,161 @@
                 ]
             }
         },
+        "/api/workspaces/restorable": {
+            "get": {
+                "operationId": "WorkspacesController_restorable",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/RestorableWorkspaceDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Workspaces I own that were deleted in the last 30 days (PG13, BR19)",
+                "tags": [
+                    "workspaces"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/restore": {
+            "post": {
+                "operationId": "WorkspacesController_restore",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/MyWorkspaceDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Restore a workspace I own within 30 days of deleting it",
+                "tags": [
+                    "workspaces"
+                ]
+            }
+        },
+        "/api/workspaces/slug-availability": {
+            "get": {
+                "operationId": "WorkspacesController_slugAvailability",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "maxLength": 200,
+                            "example": "acme",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/SlugAvailabilityDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many checks; slow down"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Check a workspace slug against the create rules, live workspaces and 90-day aliases (PG11)",
+                "tags": [
+                    "workspaces"
+                ]
+            }
+        },
         "/api/workspaces/{slug}": {
             "get": {
                 "operationId": "WorkspaceController_get",
@@ -973,7 +2539,7 @@
                                             "type": "object",
                                             "properties": {
                                                 "data": {
-                                                    "$ref": "#/components/schemas/MyWorkspaceDto"
+                                                    "$ref": "#/components/schemas/WorkspaceDetailDto"
                                                 }
                                             },
                                             "required": [
@@ -1555,6 +3121,111 @@
                 ]
             }
         },
+        "/api/invitations/mine": {
+            "get": {
+                "operationId": "InvitationLinksController_mine",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/MyInvitationDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Open invitations addressed to my email (PG13)",
+                "tags": [
+                    "invitations"
+                ]
+            }
+        },
+        "/api/invitations/mine/{id}/accept": {
+            "post": {
+                "operationId": "InvitationLinksController_acceptMine",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/MyWorkspaceDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "This invitation was sent to a different email. Sign out and continue as the invited email"
+                    },
+                    "409": {
+                        "description": "That person is already a member"
+                    },
+                    "410": {
+                        "description": "This invitation has expired, was revoked or was already used. Ask for a new one"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Accept one of my invitations by id",
+                "tags": [
+                    "invitations"
+                ]
+            }
+        },
         "/api/invitations/{token}": {
             "get": {
                 "operationId": "InvitationLinksController_preview",
@@ -1868,6 +3539,33 @@
                         }
                     },
                     {
+                        "name": "sort",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "default": "at",
+                            "type": "string",
+                            "enum": [
+                                "at",
+                                "action",
+                                "actorKind"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "dir",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "default": "desc",
+                            "type": "string",
+                            "enum": [
+                                "asc",
+                                "desc"
+                            ]
+                        }
+                    },
+                    {
                         "name": "slug",
                         "required": true,
                         "in": "path",
@@ -1985,6 +3683,986 @@
                 "summary": "Read-only staff access to a workspace, recorded in its audit trail",
                 "tags": [
                     "admin"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/conversions": {
+            "get": {
+                "operationId": "AttributionController_conversions",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-01",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-30",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "model",
+                        "required": false,
+                        "in": "query",
+                        "description": "Defaults to the workspace default",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "FIRST_TOUCH",
+                                "LAST_TOUCH",
+                                "LINEAR",
+                                "POSITION_BASED"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "campaignId",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 50,
+                            "type": "number"
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "default": "occurredAt",
+                            "type": "string",
+                            "enum": [
+                                "occurredAt",
+                                "amountMinor"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "dir",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "default": "desc",
+                            "type": "string",
+                            "enum": [
+                                "asc",
+                                "desc"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/SalesPageDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Sales for a period, newest first (PG21)",
+                "tags": [
+                    "attribution"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/conversions/{id}": {
+            "get": {
+                "operationId": "AttributionController_receipt",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "model",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "FIRST_TOUCH",
+                                "LAST_TOUCH",
+                                "LINEAR",
+                                "POSITION_BASED"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ReceiptDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Sale not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "The receipt: a sale, its touches and credit per model (PG22, F04)",
+                "tags": [
+                    "attribution"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/attribution/models": {
+            "get": {
+                "operationId": "AttributionController_models",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-01",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-30",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "by",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "default": "channel",
+                            "type": "string",
+                            "enum": [
+                                "channel",
+                                "campaign"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ModelsDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Credited revenue under every model, by channel or campaign (PG23, F07)",
+                "tags": [
+                    "attribution"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/attribution/reconciliation": {
+            "get": {
+                "operationId": "AttributionController_reconciliation",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-01",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-30",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ReconciliationDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Platform claims against de-duplicated sales (PG23, BR29)",
+                "tags": [
+                    "attribution"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/overview": {
+            "get": {
+                "operationId": "AttributionController_overview",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-01",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "format": "date",
+                            "example": "2026-11-30",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "model",
+                        "required": false,
+                        "in": "query",
+                        "description": "Defaults to the workspace default",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "FIRST_TOUCH",
+                                "LAST_TOUCH",
+                                "LINEAR",
+                                "POSITION_BASED"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "variant",
+                        "required": true,
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "MARKETER",
+                                "GROWTH_LEAD",
+                                "FINANCE",
+                                "EXECUTIVE"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/OverviewDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Role-home figures for one home view (PG14)",
+                "tags": [
+                    "attribution"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/attribution/settings": {
+            "patch": {
+                "operationId": "AttributionController_setSettings",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AttributionSettingsDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AttributionSettingsDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Set the lookback window (A24); credit is recomputed in the background",
+                "tags": [
+                    "attribution"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/{id}/ingest-keys": {
+            "post": {
+                "operationId": "AttributionController_createKey",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/CreatedIngestKeyDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "409": {
+                        "description": "Ingest keys belong to an ingest API sale source"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Create an ingest key; the key is shown once",
+                "tags": [
+                    "attribution"
+                ]
+            },
+            "get": {
+                "operationId": "AttributionController_listKeys",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/IngestKeyDto"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Live ingest keys, by prefix",
+                "tags": [
+                    "attribution"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/{id}/ingest-keys/{keyId}": {
+            "delete": {
+                "operationId": "AttributionController_revokeKey",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "keyId",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "404": {
+                        "description": "Ingest key not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Revoke an ingest key",
+                "tags": [
+                    "attribution"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/{id}/sales-imports": {
+            "post": {
+                "operationId": "AttributionController_importSales",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "dryRun",
+                        "required": false,
+                        "in": "query",
+                        "description": "Validate only; nothing is written",
+                        "schema": {
+                            "default": false,
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "text/csv": {
+                            "schema": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ImportResultDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "409": {
+                        "description": "Sales and touchpoints import to a manual sale source"
+                    },
+                    "422": {
+                        "description": "The file has errors. Nothing was imported"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Import sales from CSV to a manual sale source; all or nothing",
+                "tags": [
+                    "attribution"
+                ]
+            }
+        },
+        "/api/workspaces/{slug}/connections/{id}/touchpoint-imports": {
+            "post": {
+                "operationId": "AttributionController_importTouchpoints",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "dryRun",
+                        "required": false,
+                        "in": "query",
+                        "description": "Validate only; nothing is written",
+                        "schema": {
+                            "default": false,
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "required": true,
+                        "in": "path",
+                        "schema": {}
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "text/csv": {
+                            "schema": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ImportResultDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found"
+                    },
+                    "422": {
+                        "description": "The file has errors. Nothing was imported"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Import ad touchpoints from CSV; all or nothing",
+                "tags": [
+                    "attribution"
+                ]
+            }
+        },
+        "/api/ingest/sales": {
+            "post": {
+                "operationId": "IngestController_sales",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaleIngestDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/IngestResultDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "This ingest key is not valid"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Send up to 1,000 sales; idempotent on id, invalid items reported by index",
+                "tags": [
+                    "ingest"
+                ]
+            }
+        },
+        "/api/ingest/touchpoints": {
+            "post": {
+                "operationId": "IngestController_touchpoints",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TouchpointIngestDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiEnvelopeDto"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/IngestResultDto"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "This ingest key is not valid"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "summary": "Send up to 1,000 ad touchpoints; idempotent on id",
+                "tags": [
+                    "ingest"
                 ]
             }
         },
@@ -2524,6 +5202,958 @@
                     }
                 }
             },
+            "PacingState": {
+                "type": "string",
+                "enum": [
+                    "ON_PACE",
+                    "AHEAD",
+                    "BEHIND",
+                    "OVER_BUDGET",
+                    "NOT_STARTED",
+                    "ENDED",
+                    "DATA_DELAYED",
+                    "NO_TARGET"
+                ],
+                "description": "Overall pace (BR10): ON_PACE within tolerance, AHEAD or BEHIND outside it, OVER_BUDGET past the whole budget, NOT_STARTED, ENDED, DATA_DELAYED when a feeding connection is not Healthy, NO_TARGET for spend without a budget. Null until budgets exist (S5)"
+            },
+            "WorkspaceHealthDto": {
+                "type": "object",
+                "properties": {
+                    "slug": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "connectionsNotHealthy": {
+                        "type": "number",
+                        "description": "Connections in any state other than Healthy"
+                    },
+                    "lastDataAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "hasFailure": {
+                        "type": "boolean",
+                        "description": "True when any live connection is Expired or in Error and needs someone to act"
+                    },
+                    "pacing": {
+                        "nullable": true,
+                        "description": "Overall pace (BR10): ON_PACE within tolerance, AHEAD or BEHIND outside it, OVER_BUDGET past the whole budget, NOT_STARTED, ENDED, DATA_DELAYED when a feeding connection is not Healthy, NO_TARGET for spend without a budget. Null until budgets exist (S5)",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/PacingState"
+                            }
+                        ]
+                    },
+                    "activeAlerts": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Active alerts; null until S5"
+                    }
+                },
+                "required": [
+                    "slug",
+                    "name",
+                    "connectionsNotHealthy",
+                    "lastDataAt",
+                    "hasFailure",
+                    "pacing",
+                    "activeAlerts"
+                ]
+            },
+            "ScopeDto": {
+                "type": "object",
+                "properties": {
+                    "scope": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "What Tidemark cannot do without it"
+                    }
+                },
+                "required": [
+                    "scope",
+                    "reason"
+                ]
+            },
+            "ConnectionProviderDto": {
+                "type": "object",
+                "properties": {
+                    "provider": {
+                        "type": "string",
+                        "enum": [
+                            "SANDBOX",
+                            "CSV",
+                            "INGEST_API"
+                        ]
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "kinds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "AD_ACCOUNT",
+                                "SALE_SOURCE"
+                            ]
+                        }
+                    },
+                    "channel": {
+                        "type": "string",
+                        "enum": [
+                            "META",
+                            "GOOGLE_ADS",
+                            "TIKTOK",
+                            "LINKEDIN",
+                            "MICROSOFT_ADS",
+                            "OTHER"
+                        ],
+                        "nullable": true
+                    },
+                    "consent": {
+                        "type": "string",
+                        "enum": [
+                            "OAUTH",
+                            "NONE"
+                        ]
+                    },
+                    "scopes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ScopeDto"
+                        }
+                    },
+                    "maxBackfillDays": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "provider",
+                    "label",
+                    "kinds",
+                    "channel",
+                    "consent",
+                    "scopes",
+                    "maxBackfillDays"
+                ]
+            },
+            "ActivityDto": {
+                "type": "object",
+                "properties": {
+                    "runId": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "BACKFILL",
+                            "SCHEDULED",
+                            "RESYNC",
+                            "IMPORT"
+                        ]
+                    },
+                    "daysDone": {
+                        "type": "number"
+                    },
+                    "daysTotal": {
+                        "type": "number"
+                    },
+                    "startedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "Null while queued"
+                    },
+                    "progress": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "daysDone ÷ daysTotal; null when the run has no days"
+                    },
+                    "coveredFrom": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true,
+                        "description": "Runs fetch newest days first, so data is complete from this day to the run end; null before the first window lands"
+                    }
+                },
+                "required": [
+                    "runId",
+                    "kind",
+                    "daysDone",
+                    "daysTotal",
+                    "startedAt",
+                    "progress",
+                    "coveredFrom"
+                ]
+            },
+            "PersonDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "fullName": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "fullName"
+                ]
+            },
+            "ConnectionDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "AD_ACCOUNT",
+                            "SALE_SOURCE"
+                        ]
+                    },
+                    "provider": {
+                        "type": "string",
+                        "enum": [
+                            "SANDBOX",
+                            "CSV",
+                            "INGEST_API"
+                        ]
+                    },
+                    "channel": {
+                        "type": "string",
+                        "enum": [
+                            "META",
+                            "GOOGLE_ADS",
+                            "TIKTOK",
+                            "LINKEDIN",
+                            "MICROSOFT_ADS",
+                            "OTHER"
+                        ],
+                        "nullable": true
+                    },
+                    "externalAccountId": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "CONNECTING",
+                            "BACKFILLING",
+                            "HEALTHY",
+                            "DELAYED",
+                            "PAUSED",
+                            "EXPIRED",
+                            "ERROR",
+                            "DISCONNECTED"
+                        ],
+                        "description": "BR09 states; DELAYED is computed when no sync has succeeded for 6 hours"
+                    },
+                    "statusReason": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "activity": {
+                        "nullable": true,
+                        "description": "A sync in progress is an activity, not a status",
+                        "type": "object",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ActivityDto"
+                            }
+                        ]
+                    },
+                    "isConversionSource": {
+                        "type": "boolean"
+                    },
+                    "createdBy": {
+                        "$ref": "#/components/schemas/PersonDto"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "lastSucceededAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "backfillFrom": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "purgeAfter": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "Disconnected only: when its data is deleted (BR19)"
+                    },
+                    "dataFrom": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true,
+                        "description": "IC08: the earliest day with spend or sales; null before any data"
+                    }
+                },
+                "required": [
+                    "id",
+                    "kind",
+                    "provider",
+                    "channel",
+                    "externalAccountId",
+                    "name",
+                    "currency",
+                    "timezone",
+                    "status",
+                    "statusReason",
+                    "activity",
+                    "isConversionSource",
+                    "createdBy",
+                    "createdAt",
+                    "lastSucceededAt",
+                    "backfillFrom",
+                    "purgeAfter",
+                    "dataFrom"
+                ]
+            },
+            "AuthorisationStartedDto": {
+                "type": "object",
+                "properties": {
+                    "authorisationId": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string",
+                        "description": "Open this consent URL in a popup or tab"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "authorisationId",
+                    "url",
+                    "expiresAt"
+                ]
+            },
+            "StartAuthorisationDto": {
+                "type": "object",
+                "properties": {
+                    "provider": {
+                        "type": "string",
+                        "enum": [
+                            "SANDBOX",
+                            "CSV",
+                            "INGEST_API"
+                        ]
+                    },
+                    "backfillDays": {
+                        "type": "number",
+                        "enum": [
+                            90,
+                            365,
+                            730
+                        ],
+                        "default": 730,
+                        "description": "Days of history to import, capped by the provider"
+                    },
+                    "connectionId": {
+                        "type": "string",
+                        "description": "Reconnect this Expired or Error connection"
+                    }
+                },
+                "required": [
+                    "provider"
+                ]
+            },
+            "AuthorisationDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "provider": {
+                        "type": "string",
+                        "enum": [
+                            "SANDBOX",
+                            "CSV",
+                            "INGEST_API"
+                        ]
+                    },
+                    "outcome": {
+                        "type": "string",
+                        "enum": [
+                            "pending",
+                            "granted",
+                            "cancelled",
+                            "denied_scopes",
+                            "failed",
+                            "expired"
+                        ]
+                    },
+                    "missingScopes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ScopeDto"
+                        }
+                    },
+                    "connectionId": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "backfillDays": {
+                        "type": "number"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "provider",
+                    "outcome",
+                    "missingScopes",
+                    "connectionId",
+                    "backfillDays",
+                    "expiresAt"
+                ]
+            },
+            "ProviderAccountDto": {
+                "type": "object",
+                "properties": {
+                    "externalId": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "alreadyConnected": {
+                        "type": "boolean",
+                        "description": "Already connected in this workspace"
+                    }
+                },
+                "required": [
+                    "externalId",
+                    "name",
+                    "currency",
+                    "timezone",
+                    "alreadyConnected"
+                ]
+            },
+            "ConnectAccountsDto": {
+                "type": "object",
+                "properties": {
+                    "authorisationId": {
+                        "type": "string"
+                    },
+                    "accountIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "authorisationId",
+                    "accountIds"
+                ]
+            },
+            "CreateManualConnectionDto": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "AD_ACCOUNT",
+                            "SALE_SOURCE"
+                        ]
+                    },
+                    "provider": {
+                        "type": "string",
+                        "enum": [
+                            "CSV",
+                            "INGEST_API"
+                        ],
+                        "default": "CSV",
+                        "description": "CSV files, or INGEST_API (sale sources only) fed by ingest keys"
+                    },
+                    "channel": {
+                        "type": "string",
+                        "enum": [
+                            "META",
+                            "GOOGLE_ADS",
+                            "TIKTOK",
+                            "LINKEDIN",
+                            "MICROSOFT_ADS",
+                            "OTHER"
+                        ],
+                        "description": "Ad accounts only; defaults to OTHER"
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "Meta Ads (manual)",
+                        "maxLength": 120
+                    },
+                    "currency": {
+                        "type": "string",
+                        "example": "GBP"
+                    },
+                    "timezone": {
+                        "type": "string",
+                        "example": "Europe/London"
+                    }
+                },
+                "required": [
+                    "kind",
+                    "name",
+                    "currency",
+                    "timezone"
+                ]
+            },
+            "UpdateConnectionDto": {
+                "type": "object",
+                "properties": {
+                    "paused": {
+                        "type": "boolean",
+                        "description": "Pause or resume syncing"
+                    }
+                },
+                "required": [
+                    "paused"
+                ]
+            },
+            "SyncRunDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "BACKFILL",
+                            "SCHEDULED",
+                            "RESYNC",
+                            "IMPORT"
+                        ]
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "QUEUED",
+                            "RUNNING",
+                            "SUCCEEDED",
+                            "FAILED"
+                        ]
+                    },
+                    "from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "daysDone": {
+                        "type": "number"
+                    },
+                    "daysTotal": {
+                        "type": "number"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "from",
+                    "to",
+                    "daysDone",
+                    "daysTotal",
+                    "createdAt"
+                ]
+            },
+            "ReconnectDto": {
+                "type": "object",
+                "properties": {
+                    "authorisationId": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "authorisationId"
+                ]
+            },
+            "SpendImportDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "filename": {
+                        "type": "string"
+                    },
+                    "rows": {
+                        "type": "number"
+                    },
+                    "rowsUpserted": {
+                        "type": "number"
+                    },
+                    "uploadedById": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "filename",
+                    "rows",
+                    "rowsUpserted",
+                    "uploadedById",
+                    "createdAt"
+                ]
+            },
+            "SpendImportResultDto": {
+                "type": "object",
+                "properties": {
+                    "dryRun": {
+                        "type": "boolean"
+                    },
+                    "duplicate": {
+                        "type": "boolean",
+                        "description": "This exact file was imported before; nothing changed"
+                    },
+                    "rows": {
+                        "type": "number"
+                    },
+                    "campaigns": {
+                        "type": "number"
+                    },
+                    "from": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "import": {
+                        "nullable": true,
+                        "type": "object",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/SpendImportDto"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "dryRun",
+                    "duplicate",
+                    "rows",
+                    "campaigns",
+                    "from",
+                    "to",
+                    "import"
+                ]
+            },
+            "ConversionSourceDto": {
+                "type": "object",
+                "properties": {
+                    "connectionId": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "A sale source connection, or null to turn de-duplication off"
+                    }
+                },
+                "required": [
+                    "connectionId"
+                ]
+            },
+            "CampaignSpendDto": {
+                "type": "object",
+                "properties": {
+                    "spendMinor": {
+                        "type": "number",
+                        "description": "Integer minor units of currency"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "impressions": {
+                        "type": "number"
+                    },
+                    "clicks": {
+                        "type": "number"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "connectionId": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "ACTIVE",
+                            "PAUSED",
+                            "ENDED"
+                        ]
+                    },
+                    "creditedRevenueMinor": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Null without a conversion source (BR06)"
+                    },
+                    "returnRatio": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Credited ÷ spend"
+                    }
+                },
+                "required": [
+                    "spendMinor",
+                    "currency",
+                    "impressions",
+                    "clicks",
+                    "id",
+                    "connectionId",
+                    "name",
+                    "status",
+                    "creditedRevenueMinor",
+                    "returnRatio"
+                ]
+            },
+            "CurrencyAmountsDto": {
+                "type": "object",
+                "properties": {
+                    "currency": {
+                        "type": "string"
+                    },
+                    "spendMinor": {
+                        "type": "number",
+                        "description": "Integer minor units"
+                    },
+                    "creditedRevenueMinor": {
+                        "type": "number",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "currency",
+                    "spendMinor",
+                    "creditedRevenueMinor"
+                ]
+            },
+            "CampaignTotalsDto": {
+                "type": "object",
+                "properties": {
+                    "currency": {
+                        "type": "string"
+                    },
+                    "spendMinor": {
+                        "type": "number",
+                        "description": "Integer minor units"
+                    },
+                    "creditedRevenueMinor": {
+                        "type": "number",
+                        "nullable": true
+                    },
+                    "converted": {
+                        "type": "boolean",
+                        "description": "True when every amount converted into `currency` (the workspace's) at its day's stored rate"
+                    },
+                    "impressions": {
+                        "type": "number"
+                    },
+                    "clicks": {
+                        "type": "number"
+                    },
+                    "unconverted": {
+                        "description": "Amounts with no stored rate, left in their own currency; empty when converted",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CurrencyAmountsDto"
+                        }
+                    }
+                },
+                "required": [
+                    "currency",
+                    "spendMinor",
+                    "creditedRevenueMinor",
+                    "converted",
+                    "impressions",
+                    "clicks",
+                    "unconverted"
+                ]
+            },
+            "CampaignPageDto": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CampaignSpendDto"
+                        }
+                    },
+                    "total": {
+                        "type": "number",
+                        "description": "Campaigns in the whole filtered set (IC29)"
+                    },
+                    "nextCursor": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "totals": {
+                        "description": "Over the whole filtered set, never one page (IC28)",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/CampaignTotalsDto"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "items",
+                    "total",
+                    "nextCursor",
+                    "totals"
+                ]
+            },
+            "AdSpendDto": {
+                "type": "object",
+                "properties": {
+                    "spendMinor": {
+                        "type": "number",
+                        "description": "Integer minor units of currency"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "impressions": {
+                        "type": "number"
+                    },
+                    "clicks": {
+                        "type": "number"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "ACTIVE",
+                            "PAUSED",
+                            "ENDED"
+                        ]
+                    },
+                    "adGroupId": {
+                        "type": "string"
+                    },
+                    "adGroupName": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "spendMinor",
+                    "currency",
+                    "impressions",
+                    "clicks",
+                    "id",
+                    "name",
+                    "status",
+                    "adGroupId",
+                    "adGroupName"
+                ]
+            },
+            "CampaignDetailDto": {
+                "type": "object",
+                "properties": {
+                    "campaign": {
+                        "$ref": "#/components/schemas/CampaignSpendDto"
+                    },
+                    "ads": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdSpendDto"
+                        }
+                    }
+                },
+                "required": [
+                    "campaign",
+                    "ads"
+                ]
+            },
+            "DailySpendDto": {
+                "type": "object",
+                "properties": {
+                    "spendMinor": {
+                        "type": "number",
+                        "description": "Integer minor units of currency"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "impressions": {
+                        "type": "number"
+                    },
+                    "clicks": {
+                        "type": "number"
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                },
+                "required": [
+                    "spendMinor",
+                    "currency",
+                    "impressions",
+                    "clicks",
+                    "date"
+                ]
+            },
             "WorkspaceDto": {
                 "type": "object",
                 "properties": {
@@ -2560,6 +6190,14 @@
                     "createdAt": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "conversionSourceId": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "deduplication": {
+                        "type": "boolean",
+                        "description": "True when a conversion source is set; otherwise only platform-claimed conversions are reported (BR06)"
                     }
                 },
                 "required": [
@@ -2571,7 +6209,9 @@
                     "paceTolerancePct",
                     "defaultModel",
                     "ownerId",
-                    "createdAt"
+                    "createdAt",
+                    "conversionSourceId",
+                    "deduplication"
                 ]
             },
             "MyWorkspaceDto": {
@@ -2631,6 +6271,134 @@
                 },
                 "required": [
                     "name"
+                ]
+            },
+            "RestorableWorkspaceDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "slug": {
+                        "type": "string"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "paceTolerancePct": {
+                        "type": "number"
+                    },
+                    "defaultModel": {
+                        "type": "string",
+                        "enum": [
+                            "FIRST_TOUCH",
+                            "LAST_TOUCH",
+                            "LINEAR",
+                            "POSITION_BASED"
+                        ]
+                    },
+                    "ownerId": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "conversionSourceId": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "deduplication": {
+                        "type": "boolean",
+                        "description": "True when a conversion source is set; otherwise only platform-claimed conversions are reported (BR06)"
+                    },
+                    "deletedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "restorableUntil": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "BR19: after this the workspace is purged"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "slug",
+                    "currency",
+                    "timezone",
+                    "paceTolerancePct",
+                    "defaultModel",
+                    "ownerId",
+                    "createdAt",
+                    "conversionSourceId",
+                    "deduplication",
+                    "deletedAt",
+                    "restorableUntil"
+                ]
+            },
+            "SlugAvailabilityDto": {
+                "type": "object",
+                "properties": {
+                    "available": {
+                        "type": "boolean"
+                    },
+                    "suggestion": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "acme-k3x9q2",
+                        "description": "A free slug near the one asked for; null when it is available"
+                    }
+                },
+                "required": [
+                    "available",
+                    "suggestion"
+                ]
+            },
+            "WorkspaceDetailDto": {
+                "type": "object",
+                "properties": {
+                    "workspace": {
+                        "$ref": "#/components/schemas/WorkspaceDto"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "OWNER",
+                            "ADMIN",
+                            "EDITOR",
+                            "VIEWER"
+                        ]
+                    },
+                    "homeView": {
+                        "type": "string",
+                        "enum": [
+                            "MARKETER",
+                            "GROWTH_LEAD",
+                            "FINANCE",
+                            "EXECUTIVE",
+                            "WORKSPACE_ADMIN"
+                        ]
+                    },
+                    "dataFrom": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true,
+                        "description": "IC08: the earliest day with spend or sales across live connections; null before any data"
+                    }
+                },
+                "required": [
+                    "workspace",
+                    "role",
+                    "homeView",
+                    "dataFrom"
                 ]
             },
             "UpdateWorkspaceDto": {
@@ -2808,6 +6576,45 @@
                     "role"
                 ]
             },
+            "MyInvitationDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Accept with POST /invitations/mine/{id}/accept"
+                    },
+                    "workspaceName": {
+                        "type": "string"
+                    },
+                    "workspaceSlug": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "OWNER",
+                            "ADMIN",
+                            "EDITOR",
+                            "VIEWER"
+                        ]
+                    },
+                    "inviterName": {
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "workspaceName",
+                    "workspaceSlug",
+                    "role",
+                    "inviterName",
+                    "expiresAt"
+                ]
+            },
             "InvitationPreviewDto": {
                 "type": "object",
                 "properties": {
@@ -2830,13 +6637,18 @@
                     "expiresAt": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "inviterName": {
+                        "type": "string",
+                        "description": "Who sent it, so the page can say who to ask"
                     }
                 },
                 "required": [
                     "workspaceName",
                     "role",
                     "email",
-                    "expiresAt"
+                    "expiresAt",
+                    "inviterName"
                 ]
             },
             "OwnershipTransferDto": {
@@ -2891,8 +6703,14 @@
                             "USER",
                             "SUPPORT",
                             "PLATFORM_ADMIN",
-                            "ANONYMOUS"
+                            "ANONYMOUS",
+                            "SYSTEM"
                         ]
+                    },
+                    "actorLabel": {
+                        "type": "string",
+                        "example": "Tidemark (scheduled job)",
+                        "description": "The member's name, or who acted when it was not a member"
                     },
                     "action": {
                         "type": "string",
@@ -2928,6 +6746,7 @@
                     "id",
                     "actorId",
                     "actorKind",
+                    "actorLabel",
                     "action",
                     "targetType",
                     "targetId",
@@ -2935,6 +6754,918 @@
                     "after",
                     "reason",
                     "at"
+                ]
+            },
+            "FreshnessDto": {
+                "type": "object",
+                "properties": {
+                    "lastSucceededAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "allHealthy": {
+                        "type": "boolean",
+                        "description": "Every connection behind the figure is Healthy (BR28)"
+                    }
+                },
+                "required": [
+                    "lastSucceededAt",
+                    "allHealthy"
+                ]
+            },
+            "NamedDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name"
+                ]
+            },
+            "CreditedCampaignDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "creditMinor": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "creditMinor"
+                ]
+            },
+            "SaleSummaryDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "occurredAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "amountMinor": {
+                        "type": "number"
+                    },
+                    "refundedMinor": {
+                        "type": "number"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "source": {
+                        "$ref": "#/components/schemas/NamedDto"
+                    },
+                    "credited": {
+                        "type": "boolean",
+                        "description": "From the conversion source, so it earns credit"
+                    },
+                    "startedBy": {
+                        "nullable": true,
+                        "type": "object",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NamedDto"
+                            }
+                        ]
+                    },
+                    "closedBy": {
+                        "nullable": true,
+                        "type": "object",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NamedDto"
+                            }
+                        ]
+                    },
+                    "touches": {
+                        "type": "number"
+                    },
+                    "campaigns": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CreditedCampaignDto"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "occurredAt",
+                    "amountMinor",
+                    "refundedMinor",
+                    "currency",
+                    "source",
+                    "credited",
+                    "startedBy",
+                    "closedBy",
+                    "touches",
+                    "campaigns"
+                ]
+            },
+            "SaleAmountsDto": {
+                "type": "object",
+                "properties": {
+                    "currency": {
+                        "type": "string"
+                    },
+                    "amountMinor": {
+                        "type": "number",
+                        "description": "Integer minor units"
+                    },
+                    "refundedMinor": {
+                        "type": "number"
+                    },
+                    "netMinor": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "currency",
+                    "amountMinor",
+                    "refundedMinor",
+                    "netMinor"
+                ]
+            },
+            "SaleTotalsDto": {
+                "type": "object",
+                "properties": {
+                    "currency": {
+                        "type": "string"
+                    },
+                    "amountMinor": {
+                        "type": "number",
+                        "description": "Integer minor units"
+                    },
+                    "refundedMinor": {
+                        "type": "number"
+                    },
+                    "netMinor": {
+                        "type": "number"
+                    },
+                    "sales": {
+                        "type": "number",
+                        "description": "Sales in the whole filtered set"
+                    },
+                    "converted": {
+                        "type": "boolean",
+                        "description": "True when every amount converted into `currency` (the workspace's) at its day's stored rate"
+                    },
+                    "unconverted": {
+                        "description": "Amounts with no stored rate, in their own currency",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SaleAmountsDto"
+                        }
+                    }
+                },
+                "required": [
+                    "currency",
+                    "amountMinor",
+                    "refundedMinor",
+                    "netMinor",
+                    "sales",
+                    "converted",
+                    "unconverted"
+                ]
+            },
+            "SalesPageDto": {
+                "type": "object",
+                "properties": {
+                    "deduplication": {
+                        "type": "boolean",
+                        "description": "False without a conversion source; credit is then null (BR06)"
+                    },
+                    "currency": {
+                        "type": "string",
+                        "example": "GBP",
+                        "description": "The workspace's reporting currency (BR22)"
+                    },
+                    "converted": {
+                        "type": "boolean",
+                        "description": "True when every figure is in `currency`, converted at each day's stored rate. False when some day had no rate within 7 days; those figures keep their own currency rows"
+                    },
+                    "freshness": {
+                        "$ref": "#/components/schemas/FreshnessDto"
+                    },
+                    "model": {
+                        "type": "string",
+                        "enum": [
+                            "FIRST_TOUCH",
+                            "LAST_TOUCH",
+                            "LINEAR",
+                            "POSITION_BASED"
+                        ]
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SaleSummaryDto"
+                        }
+                    },
+                    "nextCursor": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "total": {
+                        "type": "number",
+                        "description": "Sales in the whole filtered set (IC29)"
+                    },
+                    "totals": {
+                        "description": "Over the whole filtered set, never one page (IC28)",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/SaleTotalsDto"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "deduplication",
+                    "currency",
+                    "converted",
+                    "freshness",
+                    "model",
+                    "items",
+                    "nextCursor",
+                    "total",
+                    "totals"
+                ]
+            },
+            "ReceiptTouchDto": {
+                "type": "object",
+                "properties": {
+                    "touchpointId": {
+                        "type": "string"
+                    },
+                    "occurredAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "position": {
+                        "type": "string",
+                        "enum": [
+                            "ONLY",
+                            "FIRST",
+                            "MIDDLE",
+                            "LAST"
+                        ]
+                    },
+                    "channel": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "connection": {
+                        "$ref": "#/components/schemas/NamedDto"
+                    },
+                    "campaign": {
+                        "$ref": "#/components/schemas/NamedDto"
+                    },
+                    "ad": {
+                        "nullable": true,
+                        "type": "object",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NamedDto"
+                            }
+                        ]
+                    },
+                    "credit": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "number"
+                        },
+                        "description": "Credit per model"
+                    }
+                },
+                "required": [
+                    "touchpointId",
+                    "occurredAt",
+                    "position",
+                    "channel",
+                    "connection",
+                    "campaign",
+                    "ad",
+                    "credit"
+                ]
+            },
+            "ReceiptDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "occurredAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "amountMinor": {
+                        "type": "number"
+                    },
+                    "refundedMinor": {
+                        "type": "number"
+                    },
+                    "netMinor": {
+                        "type": "number"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "reference": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "source": {
+                        "$ref": "#/components/schemas/NamedDto"
+                    },
+                    "credited": {
+                        "type": "boolean"
+                    },
+                    "unattributed": {
+                        "type": "boolean",
+                        "description": "No counted touch in the lookback window"
+                    },
+                    "model": {
+                        "type": "string",
+                        "enum": [
+                            "FIRST_TOUCH",
+                            "LAST_TOUCH",
+                            "LINEAR",
+                            "POSITION_BASED"
+                        ]
+                    },
+                    "defaultModel": {
+                        "type": "string",
+                        "enum": [
+                            "FIRST_TOUCH",
+                            "LAST_TOUCH",
+                            "LINEAR",
+                            "POSITION_BASED"
+                        ]
+                    },
+                    "startedBy": {
+                        "nullable": true,
+                        "type": "object",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NamedDto"
+                            }
+                        ]
+                    },
+                    "closedBy": {
+                        "nullable": true,
+                        "type": "object",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NamedDto"
+                            }
+                        ]
+                    },
+                    "touches": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReceiptTouchDto"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "occurredAt",
+                    "amountMinor",
+                    "refundedMinor",
+                    "netMinor",
+                    "currency",
+                    "reference",
+                    "source",
+                    "credited",
+                    "unattributed",
+                    "model",
+                    "defaultModel",
+                    "startedBy",
+                    "closedBy",
+                    "touches"
+                ]
+            },
+            "ModelRowDto": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "description": "Channel or campaign id"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "credit": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "number"
+                        },
+                        "description": "Credited minor units per model"
+                    }
+                },
+                "required": [
+                    "key",
+                    "name",
+                    "currency",
+                    "credit"
+                ]
+            },
+            "ModelsDto": {
+                "type": "object",
+                "properties": {
+                    "deduplication": {
+                        "type": "boolean",
+                        "description": "False without a conversion source; credit is then null (BR06)"
+                    },
+                    "currency": {
+                        "type": "string",
+                        "example": "GBP",
+                        "description": "The workspace's reporting currency (BR22)"
+                    },
+                    "converted": {
+                        "type": "boolean",
+                        "description": "True when every figure is in `currency`, converted at each day's stored rate. False when some day had no rate within 7 days; those figures keep their own currency rows"
+                    },
+                    "freshness": {
+                        "$ref": "#/components/schemas/FreshnessDto"
+                    },
+                    "by": {
+                        "type": "string",
+                        "enum": [
+                            "channel",
+                            "campaign"
+                        ]
+                    },
+                    "rows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ModelRowDto"
+                        }
+                    }
+                },
+                "required": [
+                    "deduplication",
+                    "currency",
+                    "converted",
+                    "freshness",
+                    "rows"
+                ]
+            },
+            "PlatformReconciliationDto": {
+                "type": "object",
+                "properties": {
+                    "channel": {
+                        "type": "string"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "claimedConversions": {
+                        "type": "number"
+                    },
+                    "claimedRevenueMinor": {
+                        "type": "number"
+                    },
+                    "creditedMinor": {
+                        "type": "number",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "channel",
+                    "currency",
+                    "claimedConversions",
+                    "claimedRevenueMinor",
+                    "creditedMinor"
+                ]
+            },
+            "ReconciliationTotalDto": {
+                "type": "object",
+                "properties": {
+                    "currency": {
+                        "type": "string"
+                    },
+                    "claimedRevenueMinor": {
+                        "type": "number"
+                    },
+                    "deduplicatedSalesMinor": {
+                        "type": "number",
+                        "nullable": true
+                    },
+                    "overClaimedMinor": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Claims minus de-duplicated sales"
+                    }
+                },
+                "required": [
+                    "currency",
+                    "claimedRevenueMinor",
+                    "deduplicatedSalesMinor",
+                    "overClaimedMinor"
+                ]
+            },
+            "ReconciliationDto": {
+                "type": "object",
+                "properties": {
+                    "deduplication": {
+                        "type": "boolean",
+                        "description": "False without a conversion source; credit is then null (BR06)"
+                    },
+                    "currency": {
+                        "type": "string",
+                        "example": "GBP",
+                        "description": "The workspace's reporting currency (BR22)"
+                    },
+                    "converted": {
+                        "type": "boolean",
+                        "description": "True when every figure is in `currency`, converted at each day's stored rate. False when some day had no rate within 7 days; those figures keep their own currency rows"
+                    },
+                    "freshness": {
+                        "$ref": "#/components/schemas/FreshnessDto"
+                    },
+                    "model": {
+                        "type": "string",
+                        "enum": [
+                            "FIRST_TOUCH",
+                            "LAST_TOUCH",
+                            "LINEAR",
+                            "POSITION_BASED"
+                        ]
+                    },
+                    "platforms": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlatformReconciliationDto"
+                        }
+                    },
+                    "totals": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReconciliationTotalDto"
+                        }
+                    }
+                },
+                "required": [
+                    "deduplication",
+                    "currency",
+                    "converted",
+                    "freshness",
+                    "model",
+                    "platforms",
+                    "totals"
+                ]
+            },
+            "RangeDto": {
+                "type": "object",
+                "properties": {
+                    "from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                },
+                "required": [
+                    "from",
+                    "to"
+                ]
+            },
+            "FiguresDto": {
+                "type": "object",
+                "properties": {
+                    "currency": {
+                        "type": "string"
+                    },
+                    "spendMinor": {
+                        "type": "number"
+                    },
+                    "creditedMinor": {
+                        "type": "number",
+                        "nullable": true
+                    },
+                    "claimedRevenueMinor": {
+                        "type": "number"
+                    },
+                    "returnRatio": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Credited ÷ spend"
+                    },
+                    "channel": {
+                        "type": "string"
+                    },
+                    "connectionId": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "currency",
+                    "spendMinor",
+                    "creditedMinor",
+                    "returnRatio"
+                ]
+            },
+            "OverviewDto": {
+                "type": "object",
+                "properties": {
+                    "deduplication": {
+                        "type": "boolean",
+                        "description": "False without a conversion source; credit is then null (BR06)"
+                    },
+                    "currency": {
+                        "type": "string",
+                        "example": "GBP",
+                        "description": "The workspace's reporting currency (BR22)"
+                    },
+                    "converted": {
+                        "type": "boolean",
+                        "description": "True when every figure is in `currency`, converted at each day's stored rate. False when some day had no rate within 7 days; those figures keep their own currency rows"
+                    },
+                    "freshness": {
+                        "$ref": "#/components/schemas/FreshnessDto"
+                    },
+                    "variant": {
+                        "type": "string",
+                        "enum": [
+                            "MARKETER",
+                            "GROWTH_LEAD",
+                            "FINANCE",
+                            "EXECUTIVE"
+                        ]
+                    },
+                    "model": {
+                        "type": "string",
+                        "enum": [
+                            "FIRST_TOUCH",
+                            "LAST_TOUCH",
+                            "LINEAR",
+                            "POSITION_BASED"
+                        ]
+                    },
+                    "range": {
+                        "$ref": "#/components/schemas/RangeDto"
+                    },
+                    "prior": {
+                        "$ref": "#/components/schemas/RangeDto"
+                    },
+                    "totals": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FiguresDto"
+                        }
+                    },
+                    "priorTotals": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FiguresDto"
+                        }
+                    },
+                    "pacing": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Null until S6"
+                    },
+                    "activeAlerts": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Null until S6"
+                    },
+                    "channels": {
+                        "description": "Growth lead and Finance",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FiguresDto"
+                        }
+                    },
+                    "connectionsNotHealthy": {
+                        "type": "number",
+                        "description": "Growth lead"
+                    },
+                    "campaigns": {
+                        "description": "Marketer",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FiguresDto"
+                        }
+                    },
+                    "connections": {
+                        "description": "Finance",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FiguresDto"
+                        }
+                    }
+                },
+                "required": [
+                    "deduplication",
+                    "currency",
+                    "converted",
+                    "freshness",
+                    "variant",
+                    "model",
+                    "range",
+                    "prior",
+                    "totals",
+                    "priorTotals",
+                    "pacing",
+                    "activeAlerts"
+                ]
+            },
+            "AttributionSettingsDto": {
+                "type": "object",
+                "properties": {
+                    "lookbackDays": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 90,
+                        "description": "Lookback window in days (A24)"
+                    }
+                },
+                "required": [
+                    "lookbackDays"
+                ]
+            },
+            "CreatedIngestKeyDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "prefix": {
+                        "type": "string",
+                        "example": "tmk_Ab12Cd34"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "lastUsedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "key": {
+                        "type": "string",
+                        "description": "Shown once; only its hash is stored"
+                    }
+                },
+                "required": [
+                    "id",
+                    "prefix",
+                    "createdAt",
+                    "lastUsedAt",
+                    "key"
+                ]
+            },
+            "IngestKeyDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "prefix": {
+                        "type": "string",
+                        "example": "tmk_Ab12Cd34"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "lastUsedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "id",
+                    "prefix",
+                    "createdAt",
+                    "lastUsedAt"
+                ]
+            },
+            "ImportResultDto": {
+                "type": "object",
+                "properties": {
+                    "dryRun": {
+                        "type": "boolean"
+                    },
+                    "rows": {
+                        "type": "number"
+                    },
+                    "accepted": {
+                        "type": "number"
+                    },
+                    "duplicates": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "dryRun",
+                    "rows",
+                    "accepted",
+                    "duplicates"
+                ]
+            },
+            "RejectedItemDto": {
+                "type": "object",
+                "properties": {
+                    "index": {
+                        "type": "number"
+                    },
+                    "errors": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "index",
+                    "errors"
+                ]
+            },
+            "IngestResultDto": {
+                "type": "object",
+                "properties": {
+                    "accepted": {
+                        "type": "number"
+                    },
+                    "duplicates": {
+                        "type": "number"
+                    },
+                    "rejected": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RejectedItemDto"
+                        }
+                    }
+                },
+                "required": [
+                    "accepted",
+                    "duplicates",
+                    "rejected"
+                ]
+            },
+            "SaleIngestDto": {
+                "type": "object",
+                "properties": {
+                    "sales": {
+                        "maxItems": 1000,
+                        "description": "Each item: id, occurredAt, amount, currency, customer { email | id }, reference?, refundedAmount?",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "sales"
+                ]
+            },
+            "TouchpointIngestDto": {
+                "type": "object",
+                "properties": {
+                    "touchpoints": {
+                        "maxItems": 1000,
+                        "description": "Each item: id, occurredAt, customer { email | id }, clickId?, clickIdKind?, utm { source, medium, campaign, content, term, id }?",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "touchpoints"
                 ]
             },
             "HealthResponseDto": {

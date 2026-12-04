@@ -18,9 +18,14 @@ import { MembershipRepo } from '@common/repos/membership.repo';
 import { InvitationRepo } from '@common/repos/invitation.repo';
 import { OwnershipRepo } from '@common/repos/ownership.repo';
 import { InMemoryTenancy } from './in-memory-tenancy';
+import { byOrder } from './sort';
 import { InMemoryConnections } from './in-memory-connections';
 import { ConnectionRepo } from '@common/repos/connection.repo';
 import { SpendRepo } from '@common/repos/spend.repo';
+import { SaleRepo } from '@common/repos/sale.repo';
+import { InMemorySales } from './in-memory-sales';
+import { InMemoryFx } from './in-memory-fx';
+import { FxRepo } from '@common/repos/fx.repo';
 import { RepoError } from '@common/errors/repo.error';
 import { RECORD_NOT_FOUND, UNIQUE_VIOLATION } from '@common/enums/prisma';
 import { MetricsService } from '@common/observability/metrics.service';
@@ -119,14 +124,17 @@ export class InMemoryUserRepo {
     findMany(params?: {
         where?: { createdAt?: { gte?: Date; lt?: Date } };
         select?: Record<string, boolean>;
+        orderBy?: object[];
         take?: number;
         skip?: number;
     }): Promise<Record<string, unknown>[]> {
-        let items = this.filterByCreatedAt(params?.where?.createdAt);
-        items = items.sort(
-            (a, b) =>
-                a.createdAt.getTime() - b.createdAt.getTime() ||
-                a.id.localeCompare(b.id),
+        const items = this.filterByCreatedAt(params?.where?.createdAt).sort(
+            byOrder(
+                (params?.orderBy as Record<string, 'asc' | 'desc'>[]) ?? [
+                    { createdAt: 'asc' },
+                    { id: 'asc' },
+                ],
+            ),
         );
         const start = params?.skip ?? 0;
         const end =
@@ -246,6 +254,8 @@ export interface TestAppContext {
     userRepo?: InMemoryUserRepo;
     tenancy?: InMemoryTenancy;
     connections?: InMemoryConnections;
+    sales?: InMemorySales;
+    fx?: InMemoryFx;
     mail: CapturingMailer;
     metrics: MetricsService;
     readiness: ReadinessService;
@@ -295,6 +305,8 @@ export const bootTestApp = async (options?: {
     let userRepo: InMemoryUserRepo | undefined;
     let tenancy: InMemoryTenancy | undefined;
     let connections: InMemoryConnections | undefined;
+    let sales: InMemorySales | undefined;
+    let fx: InMemoryFx | undefined;
 
     if (options?.inMemory) {
         userRepo = new InMemoryUserRepo();
@@ -326,6 +338,10 @@ export const bootTestApp = async (options?: {
             .useValue(connections.connectionRepo)
             .overrideProvider(SpendRepo)
             .useValue(connections.spendRepo);
+        sales = new InMemorySales(tenancy, connections);
+        builder.overrideProvider(SaleRepo).useValue(sales.saleRepo);
+        fx = new InMemoryFx();
+        builder.overrideProvider(FxRepo).useValue(fx.fxRepo);
     }
 
     const moduleRef = await builder.compile();
@@ -339,6 +355,8 @@ export const bootTestApp = async (options?: {
         userRepo,
         tenancy,
         connections,
+        sales,
+        fx,
         mail,
         metrics: app.get(MetricsService),
         readiness: app.get(ReadinessService),

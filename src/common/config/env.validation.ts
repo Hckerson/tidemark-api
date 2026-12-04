@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
     CREDENTIALS_KEY_BASE64_LENGTH,
+    CUSTOMER_KEY_SECRET_MIN_LENGTH,
     DEFAULT_API_PUBLIC_URL,
     DEFAULT_CREDENTIALS_KEY_ID,
     DEFAULT_FRONTEND_URL,
@@ -12,6 +13,7 @@ import {
     DEFAULT_SERVICE_NAME,
 } from '@common/enums/observability';
 import { DEFAULT_THROTTLE_LIMIT } from '@common/enums/cache';
+import { JobRunnerKind } from '@common/enums/jobs';
 
 const blankAsAbsent = (value: unknown): unknown =>
     typeof value === 'string' && value.trim() === '' ? undefined : value;
@@ -40,6 +42,10 @@ const envSchema = z
             z.url().default(DEFAULT_FRONTEND_URL),
         ),
         REDIS_URL: z.preprocess(blankAsAbsent, z.url().optional()),
+        JOB_RUNNER: z.preprocess(
+            blankAsAbsent,
+            z.enum(JobRunnerKind).optional(),
+        ),
         THROTTLE_LIMIT: z.preprocess(
             blankAsAbsent,
             z.coerce.number().int().positive().default(DEFAULT_THROTTLE_LIMIT),
@@ -68,6 +74,10 @@ const envSchema = z
             blankAsAbsent,
             z.string().optional(),
         ),
+        CUSTOMER_KEY_SECRET: z.preprocess(
+            blankAsAbsent,
+            z.string().min(CUSTOMER_KEY_SECRET_MIN_LENGTH).optional(),
+        ),
         CONNECTORS_SANDBOX: z.preprocess(
             blankAsAbsent,
             z.stringbool().default(false),
@@ -87,6 +97,14 @@ const envSchema = z
         {
             path: ['CREDENTIALS_KEY'],
             message: 'CREDENTIALS_KEY is required in production',
+        },
+    )
+    .refine(
+        (data) =>
+            data.NODE_ENV !== NodeEnv.PRODUCTION || !!data.CUSTOMER_KEY_SECRET,
+        {
+            path: ['CUSTOMER_KEY_SECRET'],
+            message: 'CUSTOMER_KEY_SECRET is required in production',
         },
     )
     .refine((data) => data.ADMIN_PORT !== data.PORT, {

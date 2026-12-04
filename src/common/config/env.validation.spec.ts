@@ -53,6 +53,7 @@ describe('environment validation', () => {
             ADMIN_PORT: '9090',
             NODE_ENV: 'production',
             CREDENTIALS_KEY: KEY,
+            CUSTOMER_KEY_SECRET: 'c'.repeat(32),
             REDIS_URL: 'redis://localhost:6379',
             THROTTLE_LIMIT: '250',
             OTEL_SERVICE_NAME: 'custom-api',
@@ -104,6 +105,9 @@ describe('environment validation', () => {
                 CONNECTORS_SANDBOX: 'true',
             }),
         ).toThrow(/CONNECTORS_SANDBOX/);
+        expect(() =>
+            validateEnv({ ...production, CREDENTIALS_KEY: KEY }),
+        ).toThrow(/CUSTOMER_KEY_SECRET/);
     });
 
     it('rejects a credentials key that is not 32 bytes of base64', () => {

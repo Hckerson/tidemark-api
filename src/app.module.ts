@@ -8,9 +8,11 @@ import { AuthModule } from '@core/auth/auth.module';
 import { UsersModule } from '@core/users/users.module';
 import { WorkspacesModule } from '@core/workspaces/workspaces.module';
 import { ConnectionsModule } from '@core/connections/connections.module';
+import { FxModule } from '@core/fx/fx.module';
 import { StatsModule } from '@core/stats/stats.module';
 import { HealthModule } from '@core/health/health.module';
 import { RepoModule } from '@common/repos/repo.module';
+import { JobsModule } from '@common/jobs/jobs.module';
 import { PrismaModule } from '@common/database/prisma.module';
 import { ObservabilityModule } from '@common/observability/observability.module';
 import { CacheModule } from '@common/cache/cache.module';
@@ -47,6 +49,8 @@ import { validateEnv } from '@common/config/env.validation';
             }),
         }),
         RepoModule,
+        JobsModule,
+        FxModule,
         AuthModule,
         UsersModule,
         // Before WorkspacesModule so GET /workspaces/health is routed ahead of /workspaces/:slug

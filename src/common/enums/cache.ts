@@ -15,3 +15,6 @@ export const PASSWORD_RESET_KEY_PREFIX = 'auth:reset:';
 export const EMAIL_VERIFICATION_KEY_PREFIX = 'auth:verify:';
 
 export const RECOVERY_THROTTLE_LIMIT = 3;
+
+/** Slug checks run as the user types, so they allow more than sign-in but still stop enumeration. */
+export const SLUG_CHECK_THROTTLE_LIMIT = 30;
