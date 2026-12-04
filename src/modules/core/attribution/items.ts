@@ -3,21 +3,24 @@ import { ClickIdKind } from 'generated/prisma/enums';
 import { CUSTOMER_REQUIRED } from '@common/enums/attribution';
 import { dayIn } from '@lib/calendar-day';
 import { currencyExponent, toMinor } from '@core/connections/spend-csv';
+import { isCurrency } from '@lib/currency';
 import { customerKey } from './customer-key';
 
 const TEXT_MAX = 500;
 const text = z.string().trim().min(1).max(TEXT_MAX);
-const amount = z.string().regex(/^\d+(\.\d+)?$/, 'Use a plain amount like 12.34');
+const amount = z
+    .string()
+    .regex(/^\d+(\.\d+)?$/, 'Use a plain amount like 12.34');
 
 const customer = z
-    .object({ email: z.email().optional(), id: text.optional() })
+    .object({ email: text.pipe(z.email()).optional(), id: text.optional() })
     .refine((c) => c.email || c.id, { message: CUSTOMER_REQUIRED });
 
 export const saleItemSchema = z.object({
     id: text,
     occurredAt: z.iso.datetime({ offset: true }),
     amount,
-    currency: z.string().regex(/^[A-Z]{3}$/, 'Use an ISO 4217 code'),
+    currency: z.string().refine(isCurrency, 'Unknown currency'),
     customer,
     reference: text.optional(),
     refundedAmount: amount.optional(),
@@ -69,7 +72,8 @@ export interface TouchDraft {
     utmId: string | null;
 }
 
-export type Parsed<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string[]> };
+export type Parsed<T> =
+    { ok: true; value: T } | { ok: false; errors: Record<string, string[]> };
 
 export interface Tenant {
     workspaceId: string;
@@ -77,7 +81,10 @@ export interface Tenant {
     secret: string;
 }
 
-const failure = (errors: Record<string, string[]>) => ({ ok: false as const, errors });
+const failure = (errors: Record<string, string[]>) => ({
+    ok: false as const,
+    errors,
+});
 
 const issuesOf = (error: z.ZodError) =>
     error.issues.reduce<Record<string, string[]>>((errors, issue) => {
@@ -86,25 +93,20 @@ const issuesOf = (error: z.ZodError) =>
         return errors;
     }, {});
 
-const exponentOf = (currency: string) => {
-    try {
-        return currencyExponent(currency);
-    } catch {
-        return null;
-    }
-};
-
-export const parseSale = (input: unknown, tenant: Tenant): Parsed<SaleDraft> => {
+export const parseSale = (
+    input: unknown,
+    tenant: Tenant,
+): Parsed<SaleDraft> => {
     const parsed = saleItemSchema.safeParse(input);
     if (!parsed.success) return failure(issuesOf(parsed.error));
     const item = parsed.data;
-    const exponent = exponentOf(item.currency);
-    if (exponent === null) return failure({ currency: ['Unknown currency'] });
+    const exponent = currencyExponent(item.currency);
     const amountMinor = toMinor(item.amount, exponent);
     const refundedMinor = toMinor(item.refundedAmount ?? '0', exponent);
     const tooPrecise = `Use up to ${exponent} decimal places`;
     if (amountMinor === null) return failure({ amount: [tooPrecise] });
-    if (refundedMinor === null) return failure({ refundedAmount: [tooPrecise] });
+    if (refundedMinor === null)
+        return failure({ refundedAmount: [tooPrecise] });
     if (refundedMinor > amountMinor) {
         return failure({ refundedAmount: ['A refund cannot exceed the sale'] });
     }
@@ -119,12 +121,19 @@ export const parseSale = (input: unknown, tenant: Tenant): Parsed<SaleDraft> => 
             refundedMinor,
             currency: item.currency,
             reference: item.reference ?? null,
-            customerKey: customerKey(tenant.secret, tenant.workspaceId, item.customer) as string,
+            customerKey: customerKey(
+                tenant.secret,
+                tenant.workspaceId,
+                item.customer,
+            ) as string,
         },
     };
 };
 
-export const parseTouch = (input: unknown, tenant: Tenant): Parsed<TouchDraft> => {
+export const parseTouch = (
+    input: unknown,
+    tenant: Tenant,
+): Parsed<TouchDraft> => {
     const parsed = touchItemSchema.safeParse(input);
     if (!parsed.success) return failure(issuesOf(parsed.error));
     const item = parsed.data;
@@ -133,7 +142,11 @@ export const parseTouch = (input: unknown, tenant: Tenant): Parsed<TouchDraft> =
         value: {
             externalId: item.id,
             occurredAt: new Date(item.occurredAt),
-            customerKey: customerKey(tenant.secret, tenant.workspaceId, item.customer) as string,
+            customerKey: customerKey(
+                tenant.secret,
+                tenant.workspaceId,
+                item.customer,
+            ) as string,
             clickIdKind: item.clickIdKind ?? null,
             clickId: item.clickId ?? null,
             utmSource: item.utm?.source ?? null,

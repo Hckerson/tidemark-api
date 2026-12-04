@@ -22,14 +22,20 @@ export interface Match {
 const normalise = (value?: string | null) =>
     value?.trim().toLowerCase().replace(/\s+/g, ' ') ?? '';
 
-const UNMATCHED: Match = { campaignId: null, adId: null, matchedBy: MatchedBy.NONE };
+const UNMATCHED: Match = {
+    campaignId: null,
+    adId: null,
+    matchedBy: MatchedBy.NONE,
+};
 
 const adIn = (campaign: CampaignIndex, content?: string | null) => {
     const wanted = normalise(content);
     if (!wanted) return null;
     return (
         campaign.ads.find(
-            (ad) => normalise(ad.externalId) === wanted || normalise(ad.name) === wanted,
+            (ad) =>
+                normalise(ad.externalId) === wanted ||
+                normalise(ad.name) === wanted,
         )?.id ?? null
     );
 };
@@ -42,7 +48,11 @@ export const matchTouch = (
     const id = normalise(utm.utmId);
     const byId = id && campaigns.find((c) => normalise(c.externalId) === id);
     if (byId) {
-        return { campaignId: byId.id, adId: adIn(byId, utm.utmContent), matchedBy: MatchedBy.UTM_ID };
+        return {
+            campaignId: byId.id,
+            adId: adIn(byId, utm.utmContent),
+            matchedBy: MatchedBy.UTM_ID,
+        };
     }
     const name = normalise(utm.utmCampaign);
     const byName = name && campaigns.find((c) => normalise(c.name) === name);

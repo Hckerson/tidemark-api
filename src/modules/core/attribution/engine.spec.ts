@@ -36,7 +36,13 @@ describe('attribution models (BR07, BR08)', () => {
     it('gives every leftover minor unit to the starting touch', () => {
         expect(split(1001n, 3, LINEAR)).toEqual([335n, 333n, 333n]);
         expect(split(1n, 3, POSITION_BASED)).toEqual([1n, 0n, 0n]);
-        expect(split(999n, 5, POSITION_BASED)).toEqual([402n, 66n, 66n, 66n, 399n]);
+        expect(split(999n, 5, POSITION_BASED)).toEqual([
+            402n,
+            66n,
+            66n,
+            66n,
+            399n,
+        ]);
     });
 
     it('labels positions and orders touches by time, then id', () => {
@@ -72,16 +78,22 @@ describe('property: credit always sums exactly to the net amount', () => {
     it('holds for 2,000 random sales, touch counts and currency exponents', () => {
         for (let run = 0; run < 2000; run += 1) {
             const exponent = [0, 2, 3][random(3)];
-            const net = BigInt(random(1_000_000_000)) * 10n ** BigInt(exponent % 2);
+            const net =
+                BigInt(random(1_000_000_000)) * 10n ** BigInt(exponent % 2);
             const count = 1 + random(50);
             for (const model of ATTRIBUTION_MODELS) {
                 const credits = attribute(net, touches(count), model);
-                const total = credits.reduce((sum, c) => sum + c.creditMinor, 0n);
+                const total = credits.reduce(
+                    (sum, c) => sum + c.creditMinor,
+                    0n,
+                );
                 expect(total).toBe(net);
                 expect(credits.every((c) => c.creditMinor >= 0n)).toBe(true);
                 const floors = credits.slice(1).map((c) => c.creditMinor);
                 const leftover = credits[0].creditMinor;
-                expect(leftover >= 0n && floors.every((f) => f >= 0n)).toBe(true);
+                expect(leftover >= 0n && floors.every((f) => f >= 0n)).toBe(
+                    true,
+                );
             }
         }
     });

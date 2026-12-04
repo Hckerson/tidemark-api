@@ -5,7 +5,10 @@ export interface CustomerRef {
     id?: string | null;
 }
 
-export const normaliseCustomer = ({ email, id }: CustomerRef): string | null => {
+export const normaliseCustomer = ({
+    email,
+    id,
+}: CustomerRef): string | null => {
     const trimmedEmail = email?.trim().toLowerCase();
     if (trimmedEmail) return `email:${trimmedEmail}`;
     const trimmedId = id?.trim();

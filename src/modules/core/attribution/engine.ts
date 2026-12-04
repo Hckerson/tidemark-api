@@ -37,7 +37,10 @@ const positionOf = (index: number, count: number): TouchPosition => {
 };
 
 /** Weights in basis points; each list sums to 10,000. */
-export const weightsFor = (model: AttributionModel, count: number): bigint[] => {
+export const weightsFor = (
+    model: AttributionModel,
+    count: number,
+): bigint[] => {
     const n = BigInt(count);
     const only = (index: number) =>
         Array.from({ length: count }, (_, i) => (i === index ? WHOLE : 0n));

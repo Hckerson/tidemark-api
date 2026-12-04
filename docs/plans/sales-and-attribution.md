@@ -1,6 +1,6 @@
 # Sales and Attribution — Tidemark API (S4, S5)
 
-Status: **Approved 2026-12-03**. Being built behind the job port; the currency rate source (decision 9) is out for a stackcraft pick.
+Status: **Approved 2026-12-03**. Decision 9 (currency rate source) approved 2026-12-04: Frankfurter. Being built behind the job port.
 
 This covers [domain.md](domain.md) phases 3 and 4 (`Sale`, `Touchpoint`, API-key ingest, attribution, receipts). It sits on [connections-and-spend.md](connections-and-spend.md) (sale-source connections, the conversion source, the job port) and [workspace-roles.md](workspace-roles.md) (`WorkspaceGuard`, `can()`, `AuditService`). It is the backend for S4 (role-home summaries, campaign figures with credited revenue) and S5 (Sales, the sale journey, model comparison and reconciliation: PG21, PG22, PG23, F04, F07).
 
@@ -137,7 +137,7 @@ All are under `WorkspaceGuard`, for members, with `?from&to` in the workspace's 
 - `freshness`: the last successful sync behind the figure, plus whether every connection feeding it is Healthy (BR28);
 - `currency`.
 
-**Currency (BR22, A13):** while no rate source is chosen (decision 9), figures return per currency, with `converted: false`. After the pick, amounts convert at their own date's rate into the reporting currency.
+**Currency (BR22, A13):** a daily `fx.refresh` job copies Frankfurter rates (against EUR) into `FxRate`: rate, observed date and provider. Conversion reads stored rows only and never calls the provider. It uses the newest rate on or before the amount's own date, crossed through EUR. Reports (models, reconciliation, overview, campaign credit) read daily rows, convert each at its own day's rate through `FxService.toReporting`, and then sum. `converted` is true only when every figure is in the workspace currency; a day with no rate within 7 days keeps its own currency row. Campaign credit converts into the campaign's own spend currency, so its return ratio compares like with like. The sales list and receipt show each sale in its own currency.
 
 | Endpoint | Returns | Frontend |
 | --- | --- | --- |
@@ -237,3 +237,19 @@ Approved on 2026-12-03 with every proposed answer: decisions 1 to 8 and 10 to 14
 - **Customer identifiers (A18).** The HMAC handling in decision 5 still needs a legal review before launch. That review may also shorten touchpoint retention (decision 13).
 - **The job runner.** Recompute jobs depend on pg-boss, and with it on the S3 plan's risk note about [Prisma #27901](https://github.com/prisma/prisma/issues/27901).
 
+**Build notes (2026-12-04):**
+
+- **Lookback setting.** It is set by `PATCH /workspaces/:slug/attribution/settings` (`workspace.settings`), not `PATCH /workspaces/:slug`. The reason: changing it queues a workspace-wide recompute, and the workspaces module can't reach the attribution queue without a module cycle.
+- **CSV imports of sales and touchpoints** are all or nothing and idempotent by external id. They keep no file record. Spend imports, by contrast, keep a SHA-256 file record.
+- **Env.** `.env.example` gains `CUSTOMER_KEY_SECRET` (at least 32 characters; required in production; development falls back to a fixed secret).
+- **Jobs run in process** behind `ATTRIBUTION_QUEUE` until pg-boss is installed. Like the sync queue, this is not durable across restarts.
+- **The migration** `20261203150000_sales_and_attribution` is written and not applied.
+
+**Decision 9, approved 2026-12-04: Frankfurter** ([frankfurter.dev](https://frankfurter.dev/), [docs](https://frankfurter.dev/docs/)). It was ranked ahead of ECB direct, Open Exchange Rates, Fixer and XE.
+
+- **Why it won.** No key and no quota (rate-limited only against abuse). It blends reference rates from central banks, the ECB among them. History is daily. It is open source and can be self-hosted with Docker ([deploy](https://frankfurter.dev/deploy/)), which removes the single-vendor risk. Commercial use is free; per-provider endpoints carry their providers' terms.
+- **API used.** v2 is `GET https://api.frankfurter.dev/v2/rates?base=EUR&from=…&to=…`. It returns `[{date, base, quote, rate}]` and a 422 for unknown currencies, as checked on 2026-12-04. v1 is deprecated but stays available.
+- **Job.** It is called through native `fetch` with a 30 s timeout and no SDK. Each run resumes from the last stored day, in 92-day chunks; the first run backfills `HISTORY_WINDOW` (730 days). Rows whose quote is not an ISO 4217 code (the API also returns crypto) are dropped. Each run is idempotent through the unique key (provider, base, quote, observedOn). It runs daily at 16:30 Europe/Berlin, after the ECB publishes.
+- **Risks.** It is a community-run free service with no SLA. A failed run is retried by the job runner, and reads fall back to the newest earlier rate and expose its `observedOn`. If the service goes away, self-host the same image. The license type is not stated on the site (unverified).
+- **Lists (IC28, IC29, 2026-12-04).** `GET …/campaigns` returns `{ items, total, nextCursor, totals }`; it takes `sort`, `dir`, `limit` and `cursor`, with an offset cursor over the sorted set. `GET …/conversions` adds `sort` (`occurredAt`, `amountMinor`) and `dir`, with keyset cursors tied to the sort, plus `total` and `totals`. Totals cover the whole filtered set in the workspace currency, with `converted` and an `unconverted` list. Every list breaks ties on id.
+- **`dataFrom` (IC08).** Each connection and the workspace detail carry the earliest day with spend or sales.
