@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConnectionStatus, SyncStatus } from 'generated/prisma/enums';
+import type { SyncRun } from 'generated/prisma/client';
 import {
     BACKFILL_WINDOW_DAYS,
     ConnectorErrorCode,
@@ -30,6 +31,12 @@ export const windowsOf = ({ from, to }: DateRange): DateRange[] => {
     return windows;
 };
 
+/** A rate-limited run reopened for later: the queue sends it again after `afterSeconds`. */
+export interface Deferral {
+    run: Pick<SyncRun, 'id' | 'connectionId'>;
+    afterSeconds: number;
+}
+
 /** Runs one SyncRun to the end. The job runner (stackcraft decision 6) decides when. */
 @Injectable()
 export class SyncExecutor {
@@ -42,7 +49,7 @@ export class SyncExecutor {
         private readonly vault: CredentialVault,
     ) {}
 
-    async run(runId: string): Promise<void> {
+    async run(runId: string): Promise<Deferral | undefined> {
         const run = await this.connections.forRun(runId);
         if (!run || run.status !== SyncStatus.QUEUED) return;
         const { connection } = run;
@@ -124,6 +131,35 @@ export class SyncExecutor {
                       }
                     : undefined,
             );
+            return this.deferral(run, error);
         }
+    }
+
+    /** Retry-After (decision 6): the failed run is closed and a fresh one waits out the platform's delay. */
+    private async deferral(
+        run: SyncRun,
+        error: unknown,
+    ): Promise<Deferral | undefined> {
+        if (
+            !(error instanceof ConnectorError) ||
+            error.code !== ConnectorErrorCode.RATE_LIMITED ||
+            !error.retryAfterSeconds
+        ) {
+            return undefined;
+        }
+        const { run: next, created } = await this.connections.openRun(
+            run.workspaceId,
+            run.connectionId,
+            {
+                kind: run.kind,
+                from: run.from,
+                to: run.to,
+                daysTotal: run.daysTotal,
+                requestedById: run.requestedById,
+            },
+        );
+        return created
+            ? { run: next, afterSeconds: error.retryAfterSeconds }
+            : undefined;
     }
 }
