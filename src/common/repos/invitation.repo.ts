@@ -101,6 +101,45 @@ export class InvitationRepo {
         );
     }
 
+    /** PG13: open invitations addressed to this email, in live workspaces, newest first. */
+    openForEmail(email: string, now: Date): Promise<InvitationWithWorkspace[]> {
+        return repoCall('Failed to list invitations', () =>
+            this.prisma.invitation.findMany({
+                where: {
+                    email,
+                    ...open,
+                    expiresAt: { gt: now },
+                    workspace: { deletedAt: null },
+                },
+                include: {
+                    workspace: true,
+                    invitedBy: { select: { fullName: true } },
+                },
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            }),
+        );
+    }
+
+    findOpenById(
+        id: string,
+        now: Date,
+    ): Promise<InvitationWithWorkspace | null> {
+        return repoCall('Failed to find invitation', () =>
+            this.prisma.invitation.findFirst({
+                where: {
+                    id,
+                    ...open,
+                    expiresAt: { gt: now },
+                    workspace: { deletedAt: null },
+                },
+                include: {
+                    workspace: true,
+                    invitedBy: { select: { fullName: true } },
+                },
+            }),
+        );
+    }
+
     /** The inviter's name for any invitation, open or not, so a dead link can say who to ask. */
     inviterByToken(tokenHash: string): Promise<string | null> {
         return repoCall('Failed to find invitation', () =>

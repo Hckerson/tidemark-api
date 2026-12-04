@@ -5,6 +5,7 @@ export const RESERVED_WORKSPACE_SLUGS = [
     'notifications',
     'profile',
     'settings',
+    'slug-availability',
 ] as const;
 
 export const SLUG_MIN_LENGTH = 3;
@@ -16,6 +17,9 @@ export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const SLUG_SUFFIX_LENGTH = 6;
 
 export const SLUG_REDIRECT_DAYS = 90;
+
+/** BR19: a deleted workspace can be restored by its Owner for this long, then it is purged. */
+export const WORKSPACE_RECOVERY_DAYS = 30;
 
 export const INVITATION_EXPIRY_DAYS = 7;
 

@@ -49,3 +49,25 @@ export class InvitationPreviewDto {
     @ApiProperty({ description: 'Who sent it, so the page can say who to ask' })
     inviterName: string;
 }
+
+export class MyInvitationDto {
+    @ApiProperty({
+        description: 'Accept with POST /invitations/mine/{id}/accept',
+    })
+    id: string;
+
+    @ApiProperty()
+    workspaceName: string;
+
+    @ApiProperty()
+    workspaceSlug: string;
+
+    @ApiProperty({ enum: WorkspaceRole })
+    role: WorkspaceRole;
+
+    @ApiProperty()
+    inviterName: string;
+
+    @ApiProperty({ format: 'date-time' })
+    expiresAt: Date;
+}

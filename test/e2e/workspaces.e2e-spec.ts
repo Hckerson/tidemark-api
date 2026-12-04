@@ -255,6 +255,39 @@ describe('Workspaces, members and invitations (e2e)', () => {
             .expect(HttpStatus.CONFLICT);
     });
 
+    it('answers slug availability for signed-in users, counting live aliases', async () => {
+        const check = async (slug: string) =>
+            bodyOf<{ available: boolean; suggestion: string | null }>(
+                await as('outsider')
+                    .get(
+                        `/workspaces/slug-availability?slug=${encodeURIComponent(slug)}`,
+                    )
+                    .expect(HttpStatus.OK),
+            ).data;
+        expect(await check('initech')).toEqual({
+            available: true,
+            suggestion: null,
+        });
+        for (const taken of [
+            'globex',
+            'acme',
+            'acme-ltd',
+            'settings',
+            'slug-availability',
+            'ab',
+            'Bad Slug',
+        ]) {
+            const answer = await check(taken);
+            expect(answer.available).toBe(false);
+            expect(answer.suggestion).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+            expect(answer.suggestion).not.toBe(taken);
+        }
+        expect((await check('Bad Slug')).suggestion).toBe('bad-slug');
+        await request(ctx.httpServer)
+            .get('/api/workspaces/slug-availability?slug=acme')
+            .expect(HttpStatus.UNAUTHORIZED);
+    });
+
     it('moves ownership only when the receiver accepts', async () => {
         await as('admin')
             .post('/workspaces/acme/ownership-transfer', {
@@ -299,6 +332,19 @@ describe('Workspaces, members and invitations (e2e)', () => {
                 'ownership.transferred',
             ]),
         );
+
+        const sorted = bodyOf<AuditRow[]>(
+            await as('admin')
+                .get(
+                    '/workspaces/acme/audit-events?sort=action&dir=asc&limit=100',
+                )
+                .expect(HttpStatus.OK),
+        ).data.map((row) => row.action);
+        expect(sorted).toEqual([...sorted].sort());
+        expect(sorted).toEqual(expect.arrayContaining(actions));
+        await as('admin')
+            .get('/workspaces/acme/audit-events?sort=secret')
+            .expect(HttpStatus.UNPROCESSABLE_ENTITY);
     });
 
     it('lets platform staff in only with a reason, and records it', async () => {
@@ -321,6 +367,48 @@ describe('Workspaces, members and invitations (e2e)', () => {
         });
     });
 
+    it('lists the invitations addressed to me and accepts one by id', async () => {
+        await as('admin')
+            .post('/workspaces/acme/invitations', {
+                email: 'outsider@example.com',
+                role: 'VIEWER',
+            })
+            .expect(HttpStatus.CREATED);
+        type Pending = {
+            id: string;
+            workspaceSlug: string;
+            role: string;
+            inviterName: string;
+        };
+        const pending = bodyOf<Pending[]>(
+            await as('outsider').get('/invitations/mine').expect(HttpStatus.OK),
+        ).data;
+        expect(pending).toEqual([
+            expect.objectContaining({
+                workspaceSlug: 'acme',
+                role: 'VIEWER',
+                inviterName: 'admin',
+            }),
+        ]);
+        expect(
+            bodyOf<Pending[]>(await as('viewer').get('/invitations/mine')).data,
+        ).toEqual([]);
+        await as('viewer')
+            .post(`/invitations/mine/${pending[0].id}/accept`)
+            .expect(HttpStatus.FORBIDDEN);
+        const joined = await as('outsider')
+            .post(`/invitations/mine/${pending[0].id}/accept`)
+            .expect(HttpStatus.OK);
+        expect(bodyOf<Mine>(joined).data.role).toBe('VIEWER');
+        expect(
+            bodyOf<Pending[]>(await as('outsider').get('/invitations/mine'))
+                .data,
+        ).toEqual([]);
+        await as('outsider')
+            .post(`/invitations/mine/${pending[0].id}/accept`)
+            .expect(HttpStatus.GONE);
+    });
+
     it('deletes for the Owner only, after which it is gone', async () => {
         await as('owner')
             .delete('/workspaces/acme')
@@ -329,6 +417,44 @@ describe('Workspaces, members and invitations (e2e)', () => {
             .delete('/workspaces/acme')
             .expect(HttpStatus.NO_CONTENT);
         await as('admin').get('/workspaces/acme').expect(HttpStatus.NOT_FOUND);
+    });
+
+    it('lets the Owner restore a deleted workspace within 30 days', async () => {
+        type Restorable = {
+            slug: string;
+            deletedAt: string;
+            restorableUntil: string;
+        };
+        expect(
+            bodyOf<Restorable[]>(
+                await as('owner').get('/workspaces/restorable'),
+            ).data,
+        ).toEqual([]);
+        const [deleted] = bodyOf<Restorable[]>(
+            await as('admin')
+                .get('/workspaces/restorable')
+                .expect(HttpStatus.OK),
+        ).data;
+        expect(deleted.slug).toBe('acme');
+        expect(
+            Date.parse(deleted.restorableUntil) - Date.parse(deleted.deletedAt),
+        ).toBe(30 * 24 * 60 * 60 * 1000);
+        await as('owner')
+            .post('/workspaces/acme/restore')
+            .expect(HttpStatus.NOT_FOUND);
+        const restored = await as('admin')
+            .post('/workspaces/acme/restore')
+            .expect(HttpStatus.OK);
+        expect(bodyOf<Mine>(restored).data.role).toBe('OWNER');
+        await as('viewer').get('/workspaces/acme').expect(HttpStatus.OK);
+        expect(
+            ctx.tenancy?.audit.some(
+                (event) => event.action === 'workspace.restored',
+            ),
+        ).toBe(true);
+        await as('admin')
+            .post('/workspaces/acme/restore')
+            .expect(HttpStatus.NOT_FOUND);
     });
 
     it('records auth events too', async () => {

@@ -1,4 +1,5 @@
 import { registerDecorator, type ValidationOptions } from 'class-validator';
+import { isCurrency } from '@lib/currency';
 import {
     INVALID_CURRENCY,
     INVALID_TIMEZONE,
@@ -8,8 +9,6 @@ import {
     SLUG_PATTERN,
     SLUG_RESERVED,
 } from '@common/enums/workspace';
-
-const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 
 const isTimeZone = (value: string) => {
     try {
@@ -41,9 +40,7 @@ const rule =
             },
         });
 
-export const IsCurrency = rule('isCurrency', INVALID_CURRENCY, (value) =>
-    CURRENCIES.has(value),
-);
+export const IsCurrency = rule('isCurrency', INVALID_CURRENCY, isCurrency);
 
 export const IsTimeZone = rule('isTimeZone', INVALID_TIMEZONE, isTimeZone);
 

@@ -32,6 +32,7 @@ import {
     CreateInvitationDto,
     InvitationDto,
     InvitationPreviewDto,
+    MyInvitationDto,
     MyWorkspaceDto,
 } from './dto';
 import { InvitationsService } from './invitations.service';
@@ -90,6 +91,31 @@ export class InvitationsController {
 @Controller('invitations')
 export class InvitationLinksController {
     constructor(private readonly invitations: InvitationsService) {}
+
+    @Get('mine')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Open invitations addressed to my email (PG13)' })
+    @ApiEnvelope(MyInvitationDto, { isArray: true })
+    mine(@CurrentUser() user: AuthUser) {
+        return this.invitations.mine(user);
+    }
+
+    @Post('mine/:id/accept')
+    @HttpCode(HttpStatus.OK)
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Accept one of my invitations by id' })
+    @ApiEnvelope(MyWorkspaceDto)
+    @ApiResponse({ status: 403, description: INVITE_EMAIL_MISMATCH })
+    @ApiResponse({ status: 409, description: ALREADY_MEMBER })
+    @ApiResponse({ status: 410, description: INVITATION_INVALID })
+    acceptMine(
+        @Param('id', uuidPipe) id: string,
+        @CurrentUser() user: AuthUser,
+    ) {
+        return this.invitations.acceptMine(id, user);
+    }
 
     @Get(':token')
     @ApiOperation({ summary: 'Read an invitation from its link' })

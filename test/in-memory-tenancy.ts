@@ -14,7 +14,8 @@ import {
 } from 'generated/prisma/client';
 import { RepoError } from '@common/errors/repo.error';
 import { UNIQUE_VIOLATION } from '@common/enums/prisma';
-import type { AuditDraft } from '@common/repos/audit.repo';
+import type { AuditDraft, AuditPage } from '@common/repos/audit.repo';
+import { byOrder } from './sort';
 import type { InvitationDraft } from '@common/repos/invitation.repo';
 import type { MemberRow } from '@common/repos/membership.repo';
 import type {
@@ -58,12 +59,32 @@ export class InMemoryTenancy {
 
     readonly auditRepo = {
         append: (draft: AuditDraft) => Promise.resolve(this.append(draft)),
-        listForWorkspace: (workspaceId: string, take: number, skip: number) =>
+        listForWorkspace: (workspaceId: string, page: AuditPage) =>
             Promise.resolve(
                 this.audit
                     .filter((event) => event.workspaceId === workspaceId)
-                    .reverse()
-                    .slice(skip, skip + take),
+                    .map((event, seq) => ({ event, seq }))
+                    .sort(
+                        (a, b) =>
+                            byOrder<AuditEvent>([{ [page.sort]: page.dir }])(
+                                a.event,
+                                b.event,
+                            ) ||
+                            (page.dir === 'asc'
+                                ? a.seq - b.seq
+                                : b.seq - a.seq),
+                    )
+                    .map(({ event }) => event)
+                    .slice(page.offset, page.offset + page.limit),
+            ),
+        actorNames: (ids: string[]) =>
+            Promise.resolve(
+                new Map(
+                    ids.flatMap((id) => {
+                        const user = this.userOf(id);
+                        return user ? [[id, user.fullName] as const] : [];
+                    }),
+                ),
             ),
     };
 
@@ -80,6 +101,7 @@ export class InMemoryTenancy {
                 updatedAt: now,
                 deletedAt: null,
                 conversionSourceId: null,
+                lookbackDays: 30,
             };
             this.workspaces.set(workspace.id, workspace);
             this.addMember(workspace.id, draft.ownerId, WorkspaceRole.OWNER);
@@ -142,6 +164,40 @@ export class InMemoryTenancy {
             });
             this.append(audit);
             return Promise.resolve(this.patchWorkspace(workspace.id, { slug }));
+        },
+        restorable: (ownerId: string, since: Date) =>
+            Promise.resolve(
+                [...this.workspaces.values()]
+                    .filter(
+                        (w) =>
+                            w.ownerId === ownerId &&
+                            w.deletedAt &&
+                            w.deletedAt >= since,
+                    )
+                    .sort(
+                        (a, b) =>
+                            (b.deletedAt as Date).getTime() -
+                            (a.deletedAt as Date).getTime(),
+                    ),
+            ),
+        restore: (
+            slug: string,
+            ownerId: string,
+            since: Date,
+            audit: (workspace: Workspace) => AuditDraft,
+        ) => {
+            const found = [...this.workspaces.values()].find(
+                (w) =>
+                    w.slug === slug &&
+                    w.ownerId === ownerId &&
+                    w.deletedAt &&
+                    w.deletedAt >= since,
+            );
+            if (!found) return Promise.resolve(null);
+            this.append(audit(found));
+            return Promise.resolve(
+                this.patchWorkspace(found.id, { deletedAt: null }),
+            );
         },
         softDelete: (id: string, at: Date, audit: AuditDraft) => {
             this.append(audit);
@@ -247,6 +303,20 @@ export class InMemoryTenancy {
             this.append(audit);
             return Promise.resolve(true);
         },
+        openForEmail: (email: string, now: Date) =>
+            Promise.resolve(
+                this.invitations
+                    .filter((i) => i.email === email)
+                    .reverse()
+                    .flatMap((i) => this.openWithWorkspace(i, now) ?? []),
+            ),
+        findOpenById: (id: string, now: Date) =>
+            Promise.resolve(
+                this.openWithWorkspace(
+                    this.invitations.find((i) => i.id === id),
+                    now,
+                ),
+            ),
         findOpenByToken: (tokenHash: string, now: Date) => {
             const invitation = this.invitations.find(
                 (i) =>
@@ -375,6 +445,25 @@ export class InMemoryTenancy {
             return Promise.resolve(true);
         },
     };
+
+    private openWithWorkspace(invitation: Invitation | undefined, now: Date) {
+        const workspace =
+            invitation && this.workspaces.get(invitation.workspaceId);
+        return invitation &&
+            workspace &&
+            !workspace.deletedAt &&
+            isOpenInvitation(invitation) &&
+            invitation.expiresAt > now
+            ? {
+                  ...invitation,
+                  workspace,
+                  invitedBy: {
+                      fullName:
+                          this.userOf(invitation.invitedById)?.fullName ?? '',
+                  },
+              }
+            : null;
+    }
 
     append(draft: AuditDraft): AuditEvent {
         const event: AuditEvent = {

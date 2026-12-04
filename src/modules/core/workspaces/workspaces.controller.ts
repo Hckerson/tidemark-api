@@ -5,10 +5,13 @@ import {
     Get,
     HttpCode,
     HttpStatus,
+    Param,
     Patch,
     Post,
+    Query,
     UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
     ApiBearerAuth,
     ApiOperation,
@@ -17,11 +20,22 @@ import {
     ApiTags,
 } from '@nestjs/swagger';
 import { ApiEnvelope } from '@common/decorators/api-envelope.decorator';
+import {
+    SLUG_CHECK_THROTTLE_LIMIT,
+    THROTTLE_TTL_MS,
+} from '@common/enums/cache';
 import { SLUG_TAKEN, WORKSPACE_NOT_FOUND } from '@common/enums/workspace';
 import { CurrentUser, JwtAuthGuard, type AuthUser } from '@common/security';
 import { Can } from './can.decorator';
-import { CreateWorkspaceDto, MyWorkspaceDto, UpdateWorkspaceDto } from './dto';
-import { toMyWorkspace } from './mappers';
+import {
+    CreateWorkspaceDto,
+    MyWorkspaceDto,
+    SlugAvailabilityDto,
+    SlugAvailabilityQueryDto,
+    RestorableWorkspaceDto,
+    UpdateWorkspaceDto,
+    WorkspaceDetailDto,
+} from './dto';
 import { Scope } from './scope.decorator';
 import { WorkspaceGuard } from './workspace.guard';
 import type { WorkspaceScope } from './workspace.types';
@@ -44,6 +58,42 @@ export class WorkspacesController {
         return this.workspaces.create(user, dto);
     }
 
+    @Get('restorable')
+    @ApiOperation({
+        summary:
+            'Workspaces I own that were deleted in the last 30 days (PG13, BR19)',
+    })
+    @ApiEnvelope(RestorableWorkspaceDto, { isArray: true })
+    restorable(@CurrentUser() user: AuthUser) {
+        return this.workspaces.restorable(user);
+    }
+
+    @Post(':slug/restore')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({
+        summary: 'Restore a workspace I own within 30 days of deleting it',
+    })
+    @ApiParam({ name: 'slug' })
+    @ApiEnvelope(MyWorkspaceDto)
+    @ApiResponse({ status: 404, description: WORKSPACE_NOT_FOUND })
+    restore(@Param('slug') slug: string, @CurrentUser() user: AuthUser) {
+        return this.workspaces.restore(slug, user);
+    }
+
+    @Get('slug-availability')
+    @Throttle({
+        default: { ttl: THROTTLE_TTL_MS, limit: SLUG_CHECK_THROTTLE_LIMIT },
+    })
+    @ApiOperation({
+        summary:
+            'Check a workspace slug against the create rules, live workspaces and 90-day aliases (PG11)',
+    })
+    @ApiEnvelope(SlugAvailabilityDto)
+    @ApiResponse({ status: 429, description: 'Too many checks; slow down' })
+    slugAvailability(@Query() query: SlugAvailabilityQueryDto) {
+        return this.workspaces.slugAvailability(query.slug);
+    }
+
     @Get()
     @ApiOperation({ summary: 'List my workspaces with my role and home view' })
     @ApiEnvelope(MyWorkspaceDto, { isArray: true })
@@ -64,9 +114,9 @@ export class WorkspaceController {
 
     @Get()
     @ApiOperation({ summary: 'Get a workspace I belong to' })
-    @ApiEnvelope(MyWorkspaceDto)
-    get(@Scope() { workspace, membership }: WorkspaceScope) {
-        return toMyWorkspace(workspace, membership);
+    @ApiEnvelope(WorkspaceDetailDto)
+    get(@Scope() scope: WorkspaceScope) {
+        return this.workspaces.detail(scope);
     }
 
     @Patch()

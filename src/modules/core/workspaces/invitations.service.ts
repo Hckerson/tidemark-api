@@ -19,7 +19,10 @@ import {
     INVITE_PATH,
 } from '@common/enums/workspace';
 import { MAILER, type Mailer } from '@common/mail';
-import { InvitationRepo } from '@common/repos/invitation.repo';
+import {
+    InvitationRepo,
+    type InvitationWithWorkspace,
+} from '@common/repos/invitation.repo';
 import { MembershipRepo } from '@common/repos/membership.repo';
 import type { AuthUser } from '@common/security';
 import { AUDIT_ACTIONS, AUDIT_TARGETS } from '@core/audit/audit-actions';
@@ -116,8 +119,33 @@ export class InvitationsService {
         };
     }
 
+    /** PG13: invitations waiting for the signed-in email, accepted by id (the token is never stored). */
+    async mine(caller: AuthUser) {
+        const invitations = await this.invitations.openForEmail(
+            normalise(caller.email),
+            new Date(),
+        );
+        return invitations.map((invitation) => ({
+            id: invitation.id,
+            workspaceName: invitation.workspace.name,
+            workspaceSlug: invitation.workspace.slug,
+            role: invitation.role,
+            inviterName: invitation.invitedBy.fullName,
+            expiresAt: invitation.expiresAt,
+        }));
+    }
+
+    async acceptMine(id: string, caller: AuthUser) {
+        const invitation = await this.invitations.findOpenById(id, new Date());
+        if (!invitation) throw new GoneException(INVITATION_INVALID);
+        return this.join(invitation, caller);
+    }
+
     async accept(token: string, caller: AuthUser) {
-        const invitation = await this.open(token);
+        return this.join(await this.open(token), caller);
+    }
+
+    private async join(invitation: InvitationWithWorkspace, caller: AuthUser) {
         if (invitation.email !== normalise(caller.email)) {
             throw new ForbiddenException(INVITE_EMAIL_MISMATCH);
         }

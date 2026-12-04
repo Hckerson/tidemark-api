@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { Workspace } from 'generated/prisma/client';
+import { ConnectionStatus } from 'generated/prisma/enums';
 import {
     DAY_MS,
     SLUG_MAX_LENGTH,
@@ -12,7 +13,9 @@ import {
     SLUG_SUFFIX_LENGTH,
     SLUG_TAKEN,
     WORKSPACE_NOT_FOUND,
+    WORKSPACE_RECOVERY_DAYS,
 } from '@common/enums/workspace';
+import { ConnectionRepo } from '@common/repos/connection.repo';
 import { MembershipRepo } from '@common/repos/membership.repo';
 import { WorkspaceRepo } from '@common/repos/workspace.repo';
 import type { AuthUser } from '@common/security';
@@ -46,6 +49,7 @@ export class WorkspacesService {
         private readonly workspaces: WorkspaceRepo,
         private readonly memberships: MembershipRepo,
         private readonly audit: AuditService,
+        private readonly connections: ConnectionRepo,
     ) {}
 
     async create(caller: AuthUser, dto: CreateWorkspaceDto) {
@@ -166,14 +170,81 @@ export class WorkspacesService {
         );
     }
 
+    async restorable(caller: AuthUser) {
+        return (
+            await this.workspaces.restorable(caller.id, this.recoverySince())
+        ).map((workspace) => ({
+            ...toWorkspace(workspace),
+            deletedAt: (workspace.deletedAt as Date).toISOString(),
+            restorableUntil: new Date(
+                (workspace.deletedAt as Date).getTime() +
+                    WORKSPACE_RECOVERY_DAYS * DAY_MS,
+            ).toISOString(),
+        }));
+    }
+
+    async restore(slug: string, caller: AuthUser) {
+        const restored = await this.workspaces.restore(
+            slug,
+            caller.id,
+            this.recoverySince(),
+            (workspace) =>
+                this.audit.draft({
+                    action: AUDIT_ACTIONS.workspaceRestored,
+                    actor: actorOf(caller),
+                    target: { type: AUDIT_TARGETS.workspace, id: workspace.id },
+                    workspaceId: workspace.id,
+                    before: {
+                        deletedAt: workspace.deletedAt?.toISOString() ?? null,
+                    },
+                }),
+        );
+        if (!restored) throw new NotFoundException(WORKSPACE_NOT_FOUND);
+        const membership = await this.memberships.find(restored.id, caller.id);
+        if (!membership) throw new NotFoundException(WORKSPACE_NOT_FOUND);
+        return toMyWorkspace(restored, membership);
+    }
+
+    private recoverySince() {
+        return new Date(Date.now() - WORKSPACE_RECOVERY_DAYS * DAY_MS);
+    }
+
+    async detail({ workspace, membership }: WorkspaceScope) {
+        const days = (await this.connections.list(workspace.id))
+            .filter((c) => c.status !== ConnectionStatus.DISCONNECTED)
+            .flatMap((c) => (c.dataFrom ? [c.dataFrom] : []))
+            .sort();
+        return {
+            ...toMyWorkspace(workspace, membership),
+            dataFrom: days[0] ?? null,
+        };
+    }
+
+    /** PG11: a slug is available when it passes the create rules and no workspace or live alias holds it. */
+    async slugAvailability(slug: string) {
+        const now = new Date();
+        const available =
+            isWorkspaceSlug(slug) &&
+            !(await this.workspaces.slugHolder(slug, now));
+        return {
+            available,
+            suggestion: available ? null : await this.suggest(slug, now),
+        };
+    }
+
     private async freeSlug(name: string, requested?: string) {
         if (requested) {
             await this.assertSlugFree(requested);
             return requested;
         }
 
+        const free = await this.suggest(name, new Date());
+        if (!free) throw new ConflictException(SLUG_TAKEN);
+        return free;
+    }
+
+    private async suggest(name: string, now: Date): Promise<string | null> {
         const base = slugify(name);
-        const now = new Date();
         for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt += 1) {
             const candidate =
                 attempt === 0 && isWorkspaceSlug(base)
@@ -183,7 +254,7 @@ export class WorkspacesService {
                 return candidate;
             }
         }
-        throw new ConflictException(SLUG_TAKEN);
+        return null;
     }
 
     private async assertSlugFree(slug: string, ownId?: string) {

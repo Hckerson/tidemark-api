@@ -23,6 +23,8 @@ import { IsCurrency, IsTimeZone, IsWorkspaceSlug } from './validators';
 
 const NAME_MAX_LENGTH = 80;
 
+const SLUG_QUERY_MAX_LENGTH = 200;
+
 export class CreateWorkspaceDto {
     @ApiProperty({ example: 'Acme Ltd', maxLength: NAME_MAX_LENGTH })
     @IsString()
@@ -146,4 +148,47 @@ export class StaffAccessQueryDto {
     @MaxLength(500)
     @IsNotEmpty()
     reason: string;
+}
+
+export class SlugAvailabilityQueryDto {
+    @ApiProperty({ example: 'acme', maxLength: SLUG_QUERY_MAX_LENGTH })
+    @IsString()
+    @MaxLength(SLUG_QUERY_MAX_LENGTH)
+    slug: string;
+}
+
+export class SlugAvailabilityDto {
+    @ApiProperty()
+    available: boolean;
+
+    @ApiProperty({
+        type: String,
+        nullable: true,
+        example: 'acme-k3x9q2',
+        description:
+            'A free slug near the one asked for; null when it is available',
+    })
+    suggestion: string | null;
+}
+
+export class WorkspaceDetailDto extends MyWorkspaceDto {
+    @ApiProperty({
+        type: String,
+        format: 'date',
+        nullable: true,
+        description:
+            'IC08: the earliest day with spend or sales across live connections; null before any data',
+    })
+    dataFrom: string | null;
+}
+
+export class RestorableWorkspaceDto extends WorkspaceDto {
+    @ApiProperty({ format: 'date-time' })
+    deletedAt: string;
+
+    @ApiProperty({
+        format: 'date-time',
+        description: 'BR19: after this the workspace is purged',
+    })
+    restorableUntil: string;
 }

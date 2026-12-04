@@ -16,7 +16,12 @@ export type WorkspaceDraft = Pick<
 export type WorkspaceSettings = Partial<
     Pick<
         Workspace,
-        'name' | 'currency' | 'timezone' | 'paceTolerancePct' | 'defaultModel'
+        | 'name'
+        | 'currency'
+        | 'timezone'
+        | 'paceTolerancePct'
+        | 'defaultModel'
+        | 'lookbackDays'
     >
 >;
 
@@ -119,6 +124,38 @@ export class WorkspaceRepo {
                 return tx.workspace.update({
                     where: { id: workspace.id },
                     data: { slug },
+                });
+            }),
+        );
+    }
+
+    /** BR19: workspaces this person owns that were deleted since `since`, newest first. */
+    restorable(ownerId: string, since: Date): Promise<Workspace[]> {
+        return repoCall('Failed to list deleted workspaces', () =>
+            this.prisma.workspace.findMany({
+                where: { ownerId, deletedAt: { gte: since } },
+                orderBy: [{ deletedAt: 'desc' }, { id: 'desc' }],
+            }),
+        );
+    }
+
+    /** Clears `deletedAt` and returns the workspace, or null when it was not restorable. */
+    restore(
+        slug: string,
+        ownerId: string,
+        since: Date,
+        audit: (workspace: Workspace) => AuditDraft,
+    ): Promise<Workspace | null> {
+        return repoCall('Failed to restore workspace', () =>
+            this.prisma.$transaction(async (tx) => {
+                const found = await tx.workspace.findFirst({
+                    where: { slug, ownerId, deletedAt: { gte: since } },
+                });
+                if (!found) return null;
+                await tx.auditEvent.create({ data: audit(found) });
+                return tx.workspace.update({
+                    where: { id: found.id },
+                    data: { deletedAt: null },
                 });
             }),
         );

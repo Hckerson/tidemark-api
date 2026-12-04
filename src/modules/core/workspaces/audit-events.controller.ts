@@ -7,7 +7,7 @@ import {
     ApiTags,
 } from '@nestjs/swagger';
 import { ApiEnvelope } from '@common/decorators/api-envelope.decorator';
-import { PageQueryDto } from '@common/dto';
+import { AuditQueryDto } from '@core/audit/dto/audit-query.dto';
 import { WORKSPACE_NOT_FOUND } from '@common/enums/workspace';
 import { JwtAuthGuard } from '@common/security';
 import { AuditService } from '@core/audit/audit.service';
@@ -31,7 +31,7 @@ export class AuditEventsController {
     @ApiOperation({ summary: 'The workspace audit trail, newest first' })
     @ApiEnvelope(AuditEventDto, { isArray: true })
     @ApiResponse({ status: 403, description: 'Owner or Admin only' })
-    list(@Scope() { workspace }: WorkspaceScope, @Query() page: PageQueryDto) {
+    list(@Scope() { workspace }: WorkspaceScope, @Query() page: AuditQueryDto) {
         return this.audit.list(workspace.id, page);
     }
 }

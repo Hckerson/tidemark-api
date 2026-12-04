@@ -94,3 +94,10 @@ Approved as proposed on 2026-12-02, with these owner decisions added:
 
 5. **Email verification links live 24 hours** (password reset links stay at 1 hour).
 6. **The audit log starts in S2** as one append-only `AuditEvent` table (a database trigger refuses UPDATE and DELETE) behind `AuditService`. It records auth events (password reset requested and completed, password changed, email verified, sign-out everywhere) with a null `workspaceId`, and the workspace, membership, invitation and ownership events above. `action` is a string checked against `AUDIT_ACTIONS` in code, so S7 adds actions without a migration. `actorKind` gains `USER` (in place of `MEMBER`, since auth events have no workspace) and `ANONYMOUS` (a reset requested while signed out).
+
+**Build notes (2026-12-04):**
+
+- **Restore.** `GET /workspaces/restorable` lists the workspaces the caller owns that were deleted in the last 30 days (`WORKSPACE_RECOVERY_DAYS`, BR19). `POST /workspaces/:slug/restore` clears `deletedAt` and audits `workspace.restored`; it is Owner only and answers 404 otherwise.
+- **Invitations for me (PG13).** `GET /invitations/mine` lists the open invitations to the caller's email. `POST /invitations/mine/:id/accept` accepts one by id, since the raw token is never stored.
+- **Audit read.** It takes `sort` (`at`, `action`, `actorKind`) and `dir`, and each event carries `actorLabel`.
+- **Health pacing.** `WorkspaceHealthDto.pacing` is the BR10 `PacingState` enum (`ON_PACE`, `AHEAD`, `BEHIND`, `OVER_BUDGET`, `NOT_STARTED`, `ENDED`, `DATA_DELAYED`, `NO_TARGET`) and stays null until budgets exist (S5). `hasFailure` is true when a live connection is Expired or in Error.
