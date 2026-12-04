@@ -17,10 +17,22 @@ type Tx = Prisma.TransactionClient;
 
 export const OPEN_RUN: SyncStatus[] = [SyncStatus.QUEUED, SyncStatus.RUNNING];
 
+/** Called inside the transaction that opened the runs, so the job commits with them. */
+export type RunEnqueuer = (runs: SyncRun[], tx: Tx) => Promise<void>;
+
+export interface DueConnection {
+    id: string;
+    workspaceId: string;
+    timezone: string;
+    lastSucceededAt: Date | null;
+}
+
 export type ConnectionRow = Connection & {
     createdBy: { id: string; fullName: string };
     syncRuns: SyncRun[];
     conversionFor: { id: string } | null;
+    /** IC08: the earliest day with spend or sales, or null before any data. */
+    dataFrom: string | null;
 };
 
 export type CredentialDraft = Omit<
@@ -51,6 +63,7 @@ export interface Transition {
     audit?: AuditDraft;
     credential?: CredentialDraft;
     run?: RunDraft;
+    enqueue?: RunEnqueuer;
 }
 
 export type RunWithConnection = SyncRun & {
@@ -79,22 +92,49 @@ export class ConnectionRepo {
     constructor(private readonly prisma: PrismaService) {}
 
     list(workspaceId: string): Promise<ConnectionRow[]> {
-        return repoCall('Failed to list connections', () =>
-            this.prisma.connection.findMany({
-                where: { workspaceId },
-                include: withRow,
-                orderBy: { createdAt: 'asc' },
-            }),
-        );
+        return repoCall('Failed to list connections', async () => {
+            const [rows, from] = await Promise.all([
+                this.prisma.connection.findMany({
+                    where: { workspaceId },
+                    include: withRow,
+                    orderBy: { createdAt: 'asc' },
+                }),
+                this.dataFrom(workspaceId),
+            ]);
+            return rows.map((row) => ({
+                ...row,
+                dataFrom: from.get(row.id) ?? null,
+            }));
+        });
     }
 
     find(workspaceId: string, id: string): Promise<ConnectionRow | null> {
-        return repoCall('Failed to find connection', () =>
-            this.prisma.connection.findFirst({
-                where: { id, workspaceId },
-                include: withRow,
-            }),
-        );
+        return repoCall('Failed to find connection', async () => {
+            const [row, from] = await Promise.all([
+                this.prisma.connection.findFirst({
+                    where: { id, workspaceId },
+                    include: withRow,
+                }),
+                this.dataFrom(workspaceId),
+            ]);
+            return row && { ...row, dataFrom: from.get(row.id) ?? null };
+        });
+    }
+
+    /** Earliest spend or sale day per connection in a workspace. */
+    private async dataFrom(workspaceId: string): Promise<Map<string, string>> {
+        const rows = await this.prisma.$queryRaw<{ id: string; day: string }[]>`
+            SELECT id, to_char(MIN(day), 'YYYY-MM-DD') AS day FROM (
+                SELECT a."connectionId" AS id, MIN(s.date) AS day
+                FROM "SpendDaily" s JOIN "Ad" a ON a.id = s."adId"
+                WHERE s."workspaceId" = ${workspaceId}
+                GROUP BY a."connectionId"
+                UNION ALL
+                SELECT "connectionId" AS id, MIN(day) AS day
+                FROM "Sale" WHERE "workspaceId" = ${workspaceId}
+                GROUP BY "connectionId"
+            ) d GROUP BY id`;
+        return new Map(rows.map((r) => [r.id, r.day]));
     }
 
     connect(
@@ -107,6 +147,7 @@ export class ConnectionRepo {
             run?: (account: AccountDraft) => RunDraft;
             audit: AuditDraft;
             conversionAudit: AuditDraft;
+            enqueue?: RunEnqueuer;
         },
     ): Promise<Connection[]> {
         return repoCall('Failed to connect', () =>
@@ -117,6 +158,7 @@ export class ConnectionRepo {
                       })
                     : null;
                 const connections: Connection[] = [];
+                const runs: SyncRun[] = [];
                 for (const account of input.accounts) {
                     const data = {
                         ...account,
@@ -151,14 +193,16 @@ export class ConnectionRepo {
                               data: { ...data, workspaceId },
                           });
                     if (input.run) {
-                        await tx.syncRun.create({
-                            data: {
-                                ...input.run(account),
-                                status: SyncStatus.QUEUED,
-                                workspaceId,
-                                connectionId: connection.id,
-                            },
-                        });
+                        runs.push(
+                            await tx.syncRun.create({
+                                data: {
+                                    ...input.run(account),
+                                    status: SyncStatus.QUEUED,
+                                    workspaceId,
+                                    connectionId: connection.id,
+                                },
+                            }),
+                        );
                     }
                     await tx.auditEvent.create({
                         data: { ...input.audit, targetId: connection.id },
@@ -173,6 +217,7 @@ export class ConnectionRepo {
                     }
                     connections.push(connection);
                 }
+                if (runs.length) await input.enqueue?.(runs, tx);
                 return connections;
             }),
         );
@@ -181,7 +226,7 @@ export class ConnectionRepo {
     transition(
         workspaceId: string,
         id: string,
-        { from, to, patch, audit, credential, run }: Transition,
+        { from, to, patch, audit, credential, run, enqueue }: Transition,
     ): Promise<Connection | null> {
         return repoCall('Failed to change connection', () =>
             this.prisma.$transaction(async (tx) => {
@@ -206,7 +251,7 @@ export class ConnectionRepo {
                     return null;
                 }
                 if (run) {
-                    await tx.syncRun.create({
+                    const opened = await tx.syncRun.create({
                         data: {
                             ...run,
                             status: SyncStatus.QUEUED,
@@ -214,6 +259,7 @@ export class ConnectionRepo {
                             connectionId: id,
                         },
                     });
+                    await enqueue?.([opened], tx);
                 }
                 if (to === ConnectionStatus.DISCONNECTED) {
                     await tx.workspace.updateMany({
@@ -233,6 +279,7 @@ export class ConnectionRepo {
         connectionId: string,
         run: RunDraft,
         audit?: AuditDraft,
+        enqueue?: RunEnqueuer,
     ): Promise<{ run: SyncRun; created: boolean }> {
         try {
             const created = await this.prisma.$transaction(async (tx) => {
@@ -245,6 +292,7 @@ export class ConnectionRepo {
                     },
                 });
                 if (audit) await tx.auditEvent.create({ data: audit });
+                await enqueue?.([row], tx);
                 return row;
             });
             return { run: created, created: true };
@@ -350,6 +398,57 @@ export class ConnectionRepo {
                         data: { ...connection.patch, status: connection.to },
                     });
                 }
+            }),
+        );
+    }
+
+    /** Live connections a scheduled sync should pull (decision 6: hourly, HEALTHY only). */
+    dueForSync(providers: Connection['provider'][]): Promise<DueConnection[]> {
+        return repoCall('Failed to read due connections', () =>
+            this.prisma.connection.findMany({
+                where: {
+                    status: ConnectionStatus.HEALTHY,
+                    provider: { in: providers },
+                    workspace: { deletedAt: null },
+                },
+                select: {
+                    id: true,
+                    workspaceId: true,
+                    timezone: true,
+                    lastSucceededAt: true,
+                },
+            }),
+        );
+    }
+
+    /** BR19: removes disconnected connections past `purgeAfter` (cascading to their data) and orphaned credentials. */
+    purgeExpired(
+        now: Date,
+        auditOf: (connection: Connection) => AuditDraft,
+    ): Promise<number> {
+        return repoCall('Failed to purge connections', () =>
+            this.prisma.$transaction(async (tx) => {
+                const expired = await tx.connection.findMany({
+                    where: {
+                        status: ConnectionStatus.DISCONNECTED,
+                        purgeAfter: { lte: now },
+                    },
+                });
+                if (!expired.length) return 0;
+                await tx.auditEvent.createMany({ data: expired.map(auditOf) });
+                await tx.connection.deleteMany({
+                    where: { id: { in: expired.map((c) => c.id) } },
+                });
+                const credentials = expired.flatMap((c) =>
+                    c.credentialId ? [c.credentialId] : [],
+                );
+                await tx.providerCredential.deleteMany({
+                    where: {
+                        id: { in: credentials },
+                        connections: { none: {} },
+                    },
+                });
+                return expired.length;
             }),
         );
     }

@@ -6,6 +6,7 @@ import { ConnectorErrorCode } from '@common/enums/connections';
 import { INVITE_PATH } from '@common/enums/workspace';
 import { SandboxConnector } from '@core/connections/connectors';
 import { InProcessSyncQueue } from '@core/connections/sync.queue';
+import { SyncScheduler } from '@core/connections/sync.scheduler';
 import { bootTestApp, type TestAppContext } from '../apitest';
 
 const SECRET = 'correct-horse-battery';
@@ -160,7 +161,11 @@ describe('Connections, consent and spend (e2e)', () => {
                 .get('/connection-providers')
                 .expect(HttpStatus.OK),
         );
-        expect(providers.map((p) => p.provider)).toEqual(['SANDBOX', 'CSV']);
+        expect(providers.map((p) => p.provider)).toEqual([
+            'SANDBOX',
+            'CSV',
+            'INGEST_API',
+        ]);
     });
 
     it('connects a sandbox account: consent, accounts, Backfilling with progress, then Healthy', async () => {
@@ -193,7 +198,13 @@ describe('Connections, consent and spend (e2e)', () => {
         );
         expect(created[0]).toMatchObject({
             status: 'BACKFILLING',
-            activity: { daysDone: 0, daysTotal: 90 },
+            activity: {
+                daysDone: 0,
+                daysTotal: 90,
+                startedAt: null,
+                progress: 0,
+                coveredFrom: null,
+            },
         });
         sandboxId = created[0].id;
 
@@ -204,11 +215,11 @@ describe('Connections, consent and spend (e2e)', () => {
         });
 
         const today = dayIn('Europe/London');
-        const campaigns = bodyOf<{ spendMinor: number }[]>(
+        const campaigns = bodyOf<{ items: { spendMinor: number }[] }>(
             await as('viewer')
                 .get(`${WS}/campaigns?from=${addDays(today, -100)}&to=${today}`)
                 .expect(HttpStatus.OK),
-        );
+        ).items;
         expect(campaigns).toHaveLength(2);
         expect(campaigns.every((c) => c.spendMinor > 0)).toBe(true);
     });
@@ -313,6 +324,40 @@ describe('Connections, consent and spend (e2e)', () => {
         expect((await connection(sandboxId)).status).toBe('HEALTHY');
     });
 
+    it('opens hourly catch-up runs and waits out a Retry-After before trying again', async () => {
+        const scheduler = ctx.app.get(SyncScheduler);
+        const runsOf = () =>
+            (ctx.connections?.runs ?? []).filter(
+                (r) => r.connectionId === sandboxId,
+            );
+        sandbox.faults.set('sbx-1001', ConnectorErrorCode.RATE_LIMITED);
+        expect(
+            await scheduler.scheduleDue((runs) => queue.enqueue(runs)),
+        ).toBeGreaterThan(0);
+        await queue.drain();
+        const [failed, deferred] = runsOf().slice(-2);
+        expect(failed).toMatchObject({
+            kind: 'SCHEDULED',
+            status: 'FAILED',
+            errorCode: 'RATE_LIMITED',
+        });
+        expect(deferred).toMatchObject({ kind: 'SCHEDULED', status: 'QUEUED' });
+        expect((await connection(sandboxId)).status).toBe('HEALTHY');
+        expect(await scheduler.scheduleDue((runs) => queue.enqueue(runs))).toBe(
+            0,
+        );
+
+        for (
+            let waited = 0;
+            deferred.status === 'QUEUED' && waited < 50;
+            waited += 1
+        ) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            await queue.drain();
+        }
+        expect(deferred.status).toBe('SUCCEEDED');
+    });
+
     it('goes Expired when the platform revokes access, and only the creator Editor or a manager reconnects', async () => {
         sandbox.faults.set('sbx-1001', ConnectorErrorCode.AUTH_EXPIRED);
         await as('editor')
@@ -320,6 +365,11 @@ describe('Connections, consent and spend (e2e)', () => {
             .expect(HttpStatus.ACCEPTED);
         await queue.drain();
         expect((await connection(sandboxId)).status).toBe('EXPIRED');
+        expect(
+            bodyOf<{ hasFailure: boolean }[]>(
+                await as('editor').get('/workspaces/health'),
+            )[0].hasFailure,
+        ).toBe(true);
         await as('editor')
             .post(`${WS}/connections/${sandboxId}/sync`)
             .expect(HttpStatus.CONFLICT);
@@ -390,13 +440,13 @@ describe('Connections, consent and spend (e2e)', () => {
         );
         expect(again.duplicate).toBe(true);
 
-        const campaigns = bodyOf<
-            { connectionId: string; name: string; spendMinor: number }[]
-        >(
+        const campaigns = bodyOf<{
+            items: { connectionId: string; name: string; spendMinor: number }[];
+        }>(
             await as('viewer')
                 .get(`${WS}/campaigns?from=2026-11-01&to=2026-11-30`)
                 .expect(HttpStatus.OK),
-        ).filter((c) => c.connectionId === manual.id);
+        ).items.filter((c) => c.connectionId === manual.id);
         expect(campaigns.map((c) => [c.name, c.spendMinor])).toEqual([
             ['Brand', 3050],
             ['Search', 525],
@@ -456,12 +506,58 @@ describe('Connections, consent and spend (e2e)', () => {
         expect(removed.purgeAfter).not.toBeNull();
 
         const today = dayIn('Europe/London');
-        const campaigns = bodyOf<{ connectionId: string }[]>(
+        const campaigns = bodyOf<{ items: { connectionId: string }[] }>(
             await as('viewer').get(
                 `${WS}/campaigns?from=${addDays(today, -100)}&to=${today}`,
             ),
-        );
+        ).items;
         expect(campaigns.some((c) => c.connectionId === sandboxId)).toBe(false);
+    });
+
+    it('purges a disconnected connection only once its recovery window has passed', async () => {
+        const scheduler = ctx.app.get(SyncScheduler);
+        const purgeAfter = (await connection(sandboxId)).purgeAfter as string;
+        expect(
+            await scheduler.purge(new Date(Date.parse(purgeAfter) - 1000)),
+        ).toBe(0);
+        await as('owner')
+            .get(`${WS}/connections/${sandboxId}`)
+            .expect(HttpStatus.OK);
+        expect(
+            await scheduler.purge(new Date(Date.parse(purgeAfter) + 1000)),
+        ).toBe(1);
+        await as('owner')
+            .get(`${WS}/connections/${sandboxId}`)
+            .expect(HttpStatus.NOT_FOUND);
+        expect(
+            ctx.connections?.runs.some((r) => r.connectionId === sandboxId),
+        ).toBe(false);
+
+        const trail = bodyOf<
+            {
+                action: string;
+                actorKind: string;
+                actorLabel: string;
+                targetId: string;
+            }[]
+        >(
+            await as('admin')
+                .get(`${WS}/audit-events?limit=100`)
+                .expect(HttpStatus.OK),
+        );
+        expect(trail.filter((e) => e.action === 'connection.purged')).toEqual([
+            expect.objectContaining({
+                actorKind: 'SYSTEM',
+                actorLabel: 'Tidemark (scheduled job)',
+                targetId: sandboxId,
+            }),
+        ]);
+        expect(
+            trail.find((e) => e.action === 'connection.removed')?.actorLabel,
+        ).toBe('owner');
+        await as('viewer')
+            .get(`${WS}/audit-events`)
+            .expect(HttpStatus.FORBIDDEN);
     });
 
     it('answers PG13 health in one call for my memberships only', async () => {
@@ -469,7 +565,12 @@ describe('Connections, consent and spend (e2e)', () => {
             { slug: string; connectionsNotHealthy: number }[]
         >(await as('editor').get('/workspaces/health').expect(HttpStatus.OK));
         expect(health).toEqual([
-            expect.objectContaining({ slug: 'acme', connectionsNotHealthy: 1 }),
+            expect.objectContaining({
+                slug: 'acme',
+                connectionsNotHealthy: 1,
+                hasFailure: false,
+                pacing: null,
+            }),
         ]);
         expect(
             bodyOf<unknown[]>(await as('outsider').get('/workspaces/health')),

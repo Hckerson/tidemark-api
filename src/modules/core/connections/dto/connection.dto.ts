@@ -27,8 +27,13 @@ import {
 } from '@common/enums/connections';
 import { IsCurrency, IsTimeZone } from '@core/workspaces/dto/validators';
 import { EFFECTIVE_STATUSES, type EffectiveStatus } from '../connection-status';
+import { PacingState } from '@common/enums/pacing';
 
 const NAME_MAX_LENGTH = 120;
+const MANUAL_PROVIDERS = [
+    ConnectionProvider.CSV,
+    ConnectionProvider.INGEST_API,
+] as const;
 const ACCOUNTS_MAX = 50;
 
 export class StartAuthorisationDto {
@@ -140,6 +145,17 @@ export class CreateManualConnectionDto {
 
     @ApiProperty({
         required: false,
+        enum: MANUAL_PROVIDERS,
+        default: ConnectionProvider.CSV,
+        description:
+            'CSV files, or INGEST_API (sale sources only) fed by ingest keys',
+    })
+    @IsOptional()
+    @IsIn(MANUAL_PROVIDERS)
+    provider: (typeof MANUAL_PROVIDERS)[number] = ConnectionProvider.CSV;
+
+    @ApiProperty({
+        required: false,
         enum: AdChannel,
         description: 'Ad accounts only; defaults to OTHER',
     })
@@ -192,6 +208,32 @@ export class ActivityDto {
 
     @ApiProperty()
     daysTotal: number;
+
+    @ApiProperty({
+        type: String,
+        format: 'date-time',
+        nullable: true,
+        description: 'Null while queued',
+    })
+    startedAt: string | null;
+
+    @ApiProperty({
+        type: Number,
+        nullable: true,
+        minimum: 0,
+        maximum: 1,
+        description: 'daysDone ÷ daysTotal; null when the run has no days',
+    })
+    progress: number | null;
+
+    @ApiProperty({
+        type: String,
+        format: 'date',
+        nullable: true,
+        description:
+            'Runs fetch newest days first, so data is complete from this day to the run end; null before the first window lands',
+    })
+    coveredFrom: string | null;
 }
 
 export class PersonDto {
@@ -266,6 +308,15 @@ export class ConnectionDto {
         description: 'Disconnected only: when its data is deleted (BR19)',
     })
     purgeAfter: string | null;
+
+    @ApiProperty({
+        type: String,
+        format: 'date',
+        nullable: true,
+        description:
+            'IC08: the earliest day with spend or sales; null before any data',
+    })
+    dataFrom: string | null;
 }
 
 export class SyncRunDto {
@@ -331,11 +382,19 @@ export class WorkspaceHealthDto {
     lastDataAt: string | null;
 
     @ApiProperty({
-        type: String,
-        nullable: true,
-        description: 'Overall pacing state; null until S5',
+        description:
+            'True when any live connection is Expired or in Error and needs someone to act',
     })
-    pacing: string | null;
+    hasFailure: boolean;
+
+    @ApiProperty({
+        enum: PacingState,
+        enumName: 'PacingState',
+        nullable: true,
+        description:
+            'Overall pace (BR10): ON_PACE within tolerance, AHEAD or BEHIND outside it, OVER_BUDGET past the whole budget, NOT_STARTED, ENDED, DATA_DELAYED when a feeding connection is not Healthy, NO_TARGET for spend without a budget. Null until budgets exist (S5)',
+    })
+    pacing: PacingState | null;
 
     @ApiProperty({
         type: Number,

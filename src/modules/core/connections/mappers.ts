@@ -1,7 +1,7 @@
 import type { SpendImport, SyncRun } from 'generated/prisma/client';
 import { SCOPE_REASONS } from '@common/enums/connections';
 import type { ConnectionRow } from '@common/repos/connection.repo';
-import { fromDbDate } from '@lib/calendar-day';
+import { addDays, fromDbDate } from '@lib/calendar-day';
 import { effectiveStatus } from './connection-status';
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
@@ -28,6 +28,13 @@ export const toConnection = (row: ConnectionRow, now = new Date()) => {
                   kind: open.kind,
                   daysDone: open.daysDone,
                   daysTotal: open.daysTotal,
+                  startedAt: iso(open.startedAt),
+                  progress: open.daysTotal
+                      ? open.daysDone / open.daysTotal
+                      : null,
+                  coveredFrom: open.daysDone
+                      ? addDays(fromDbDate(open.to), -(open.daysDone - 1))
+                      : null,
               }
             : null,
         isConversionSource: row.conversionFor !== null,
@@ -35,6 +42,7 @@ export const toConnection = (row: ConnectionRow, now = new Date()) => {
         createdAt: row.createdAt.toISOString(),
         lastSucceededAt: iso(row.lastSucceededAt),
         backfillFrom: row.backfillFrom ? fromDbDate(row.backfillFrom) : null,
+        dataFrom: row.dataFrom,
         purgeAfter: iso(row.purgeAfter),
     };
 };

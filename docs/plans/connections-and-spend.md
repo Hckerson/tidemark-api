@@ -250,3 +250,20 @@ Approved on 2026-12-03 with every proposed answer: decisions 1 to 4 and 7 to 14 
     - It needs Node 22.12 or later.
 
     Sources: [npm](https://www.npmjs.com/package/pg-boss), [adapters](https://pgboss.io/api/adapters), [queue policies](https://pgboss.io/api/queues), [jobs](https://pgboss.io/api/jobs), [BullMQ production](https://docs.bullmq.io/guide/going-to-production).
+
+**Build notes, job runner (2026-12-04):** pg-boss 12.40.1 sits behind `SYNC_QUEUE`, `ATTRIBUTION_QUEUE` and `FX_QUEUE`. A global `JobRunner` loads it with a dynamic `import()` and starts it on bootstrap when `JOB_RUNNER=pgboss`, the default outside tests. Tests use the in-process queues (`JOB_RUNNER=inprocess`).
+
+| Queue | Policy | Key | Trigger |
+|---|---|---|---|
+| `sync.run` | `exclusive` | `connectionId` | Sent inside the transaction that opens the run (`fromPrisma(tx)`, through the repo's `RunEnqueuer` hook) |
+| `sync.deferred` | `stately` | `connectionId` | Retry-After: the rate-limited run fails and a fresh run is sent with `startAfter` |
+| `sync.hourly` | `stately` | — | Cron `0 * * * *` UTC; opens a `SCHEDULED` catch-up run per `HEALTHY` connection whose provider pulls spend |
+| `connections.purge` | `stately` | — | Cron `15 3 * * *` UTC; deletes `DISCONNECTED` connections past `purgeAfter` (cascading) and their orphaned credentials |
+| `fx.refresh` | `stately` | — | Cron `30 16 * * *` Europe/Berlin |
+| `attribution.sale` / `attribution.workspace` | `stately` | sale / workspace | Sent after the write commits; the handlers are idempotent |
+| `attribution.customer` | `standard` | — | Each job carries its own window |
+
+- **Retries:** 3, with a 60 s exponential backoff.
+- **Shutdown:** `stop()` is graceful, with a 30 s timeout.
+- **Purge audit:** none, because there is no system actor kind; the removal itself is audited when it happens.
+- **Not yet verified:** the rollback integration test (Prisma #27901) waits for Docker.

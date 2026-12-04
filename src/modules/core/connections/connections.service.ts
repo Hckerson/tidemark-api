@@ -21,19 +21,21 @@ import {
     ACCOUNT_ALREADY_CONNECTED,
     ACCOUNT_NOT_VISIBLE,
     CONNECTION_NOT_FOUND,
-    HISTORY_WINDOW_DAYS,
+    INGEST_SALE_SOURCE_ONLY,
     NOT_A_SALE_SOURCE,
-    PROVISIONAL_DAYS,
     RECONNECT_NOT_PERMITTED,
     RECOVERY_WINDOW_MS,
     RESYNC_THROTTLE_MS,
     RESYNC_TOO_SOON,
     STATUS_CHANGE_REFUSED,
 } from '@common/enums/connections';
-import { ConnectionRepo, type RunDraft } from '@common/repos/connection.repo';
+import {
+    ConnectionRepo,
+    type RunEnqueuer,
+} from '@common/repos/connection.repo';
 import { WorkspaceRepo } from '@common/repos/workspace.repo';
 import type { AuthUser } from '@common/security';
-import { addDays, dayIn, daysInclusive, toDbDate } from '@lib/calendar-day';
+import { addDays, toDbDate } from '@lib/calendar-day';
 import { AUDIT_ACTIONS, AUDIT_TARGETS } from '@core/audit/audit-actions';
 import { actorOf, AuditService } from '@core/audit/audit.service';
 import { can } from '@core/workspaces/permissions';
@@ -48,50 +50,12 @@ import type {
 } from './dto';
 import { scopesWithReasons, toConnection, toSyncRun } from './mappers';
 import { SYNC_QUEUE, type SyncQueue } from './sync.queue';
+import { backfillRun, catchUpRun, yesterday } from './sync-runs';
 
-type Clock = Pick<ConnectionModel, 'timezone' | 'lastSucceededAt'>;
-
-const yesterday = (timezone: string) => addDays(dayIn(timezone), -1);
-
-/** History to fetch: `days` back from yesterday in the account's own day. */
-const backfillRun = (
-    timezone: string,
-    days: number,
-    requestedById: string,
-): RunDraft => {
-    const to = yesterday(timezone);
-    const from = addDays(to, -(days - 1));
-    return {
-        kind: SyncKind.BACKFILL,
-        from: toDbDate(from),
-        to: toDbDate(to),
-        daysTotal: days,
-        requestedById,
-    };
-};
-
-/** From the last success (less the restatement window, A19) up to yesterday. */
-const catchUpRun = (
-    { timezone, lastSucceededAt }: Clock,
-    kind: SyncKind,
-    requestedById: string,
-): RunDraft => {
-    const to = yesterday(timezone);
-    const recent = addDays(to, -(PROVISIONAL_DAYS - 1));
-    const since = lastSucceededAt
-        ? addDays(dayIn(timezone, lastSucceededAt), -PROVISIONAL_DAYS)
-        : recent;
-    const oldest = addDays(to, -(HISTORY_WINDOW_DAYS - 1));
-    const earliest = since < recent ? since : recent;
-    const from = earliest < oldest ? oldest : earliest;
-    return {
-        kind,
-        from: toDbDate(from),
-        to: toDbDate(to),
-        daysTotal: daysInclusive(from, to),
-        requestedById,
-    };
-};
+const FAILED: readonly ConnectionStatus[] = [
+    ConnectionStatus.EXPIRED,
+    ConnectionStatus.ERROR,
+];
 
 const snapshot = ({
     status,
@@ -194,9 +158,9 @@ export class ConnectionsService {
                 after: { provider: connector.provider },
             }),
             conversionAudit: this.conversionDraft(scope, actor),
+            enqueue: this.enqueueRuns,
         });
         await this.consent.finish(attempt.id);
-        await this.enqueue(scope, created);
         return this.rowsOf(scope, created);
     }
 
@@ -205,12 +169,21 @@ export class ConnectionsService {
         caller: AuthUser,
         dto: CreateManualConnectionDto,
     ) {
+        if (
+            dto.provider === ConnectionProvider.INGEST_API &&
+            dto.kind !== ConnectionKind.SALE_SOURCE
+        ) {
+            throw new UnprocessableEntityException({
+                message: INGEST_SALE_SOURCE_ONLY,
+                errors: { provider: [INGEST_SALE_SOURCE_ONLY] },
+            });
+        }
         const actor = actorOf(caller);
         const created = await this.connections.connect(scope.workspace.id, {
             accounts: [
                 {
                     kind: dto.kind,
-                    provider: ConnectionProvider.CSV,
+                    provider: dto.provider,
                     channel:
                         dto.kind === ConnectionKind.AD_ACCOUNT
                             ? (dto.channel ?? AdChannel.OTHER)
@@ -224,7 +197,7 @@ export class ConnectionsService {
             createdById: caller.id,
             status: ConnectionStatus.CONNECTING,
             audit: this.draft(scope, actor, AUDIT_ACTIONS.connectionAdded, '', {
-                after: { provider: ConnectionProvider.CSV, kind: dto.kind },
+                after: { provider: dto.provider, kind: dto.kind },
             }),
             conversionAudit: this.conversionDraft(scope, actor),
         });
@@ -262,10 +235,10 @@ export class ConnectionsService {
                     id,
                     { before: snapshot(current), after: { status: to } },
                 ),
+                enqueue: this.enqueueRuns,
             },
         );
         if (!changed) throw new ConflictException(STATUS_CHANGE_REFUSED);
-        if (!paused && oauth) await this.enqueue(scope, [changed]);
         return this.get(scope, id);
     }
 
@@ -326,7 +299,7 @@ export class ConnectionsService {
                 HttpStatus.TOO_MANY_REQUESTS,
             );
         }
-        const { run, created } = await this.connections.openRun(
+        const { run } = await this.connections.openRun(
             scope.workspace.id,
             id,
             catchUpRun(current, SyncKind.RESYNC, caller.id),
@@ -336,8 +309,8 @@ export class ConnectionsService {
                 AUDIT_ACTIONS.connectionResyncRequested,
                 id,
             ),
+            this.enqueueRuns,
         );
-        if (created) this.queue.enqueue([run.id]);
         return toSyncRun(run);
     }
 
@@ -386,11 +359,11 @@ export class ConnectionsService {
                         after: { status: ConnectionStatus.BACKFILLING },
                     },
                 ),
+                enqueue: this.enqueueRuns,
             },
         );
         if (!changed) throw new ConflictException(STATUS_CHANGE_REFUSED);
         await this.consent.finish(attempt.id);
-        await this.enqueue(scope, [changed]);
         return this.get(scope, id);
     }
 
@@ -455,6 +428,7 @@ export class ConnectionsService {
                         effectiveStatus(row, now) !== ConnectionStatus.HEALTHY,
                 ).length,
                 lastDataAt: last ? new Date(last).toISOString() : null,
+                hasFailure: own.some((row) => FAILED.includes(row.status)),
                 pacing: null,
                 activeAlerts: null,
             };
@@ -472,14 +446,8 @@ export class ConnectionsService {
         return (await this.list(scope)).filter((row) => ids.has(row.id));
     }
 
-    private async enqueue(scope: WorkspaceScope, created: ConnectionModel[]) {
-        this.queue.enqueue(
-            await this.connections.queuedRunIds(
-                scope.workspace.id,
-                created.map((c) => c.id),
-            ),
-        );
-    }
+    private readonly enqueueRuns: RunEnqueuer = (runs, tx) =>
+        this.queue.enqueue(runs, tx);
 
     private credentialOf({ attempt, grant }: GrantedAttempt, caller: AuthUser) {
         const sealed = attempt.grant as NonNullable<typeof attempt.grant>;

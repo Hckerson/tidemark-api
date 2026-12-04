@@ -24,9 +24,11 @@ import {
     type ConnectionRow,
     type CredentialDraft,
     type RunDraft,
+    type RunEnqueuer,
     type Transition,
 } from '@common/repos/connection.repo';
 import type {
+    CampaignDaySpend,
     ImportDraft,
     IngestBatch,
     SpendFilter,
@@ -87,6 +89,7 @@ export class InMemoryConnections {
                 run?: (account: AccountDraft) => RunDraft;
                 audit: AuditDraft;
                 conversionAudit: AuditDraft;
+                enqueue?: RunEnqueuer;
             },
         ) => {
             const live = input.accounts.some((a) =>
@@ -102,68 +105,69 @@ export class InMemoryConnections {
             const credential = input.credential
                 ? this.addCredential(workspaceId, input.credential)
                 : null;
-            return Promise.resolve(
-                input.accounts.map((account) => {
-                    const patch = {
-                        ...account,
-                        channel: account.channel ?? null,
-                        backfillFrom: account.backfillFrom ?? null,
-                        status: input.status,
-                        statusReason: null,
-                        credentialId: credential?.id ?? null,
-                        createdById: input.createdById,
-                        disconnectedAt: null,
-                        purgeAfter: null,
-                        updatedAt: new Date(),
-                    };
-                    const existing = this.connections.find(
-                        (c) =>
-                            c.workspaceId === workspaceId &&
-                            c.provider === account.provider &&
-                            c.externalAccountId === account.externalAccountId,
-                    );
-                    const connection: Connection = existing
-                        ? Object.assign(existing, patch)
-                        : {
-                              id: randomUUID(),
-                              workspaceId,
-                              lastSyncedAt: null,
-                              lastSucceededAt: null,
-                              createdAt: new Date(),
-                              ...patch,
-                          };
-                    if (!existing) this.connections.push(connection);
-                    if (input.run)
+            const runs: SyncRun[] = [];
+            const created = input.accounts.map((account) => {
+                const patch = {
+                    ...account,
+                    channel: account.channel ?? null,
+                    backfillFrom: account.backfillFrom ?? null,
+                    status: input.status,
+                    statusReason: null,
+                    credentialId: credential?.id ?? null,
+                    createdById: input.createdById,
+                    disconnectedAt: null,
+                    purgeAfter: null,
+                    updatedAt: new Date(),
+                };
+                const existing = this.connections.find(
+                    (c) =>
+                        c.workspaceId === workspaceId &&
+                        c.provider === account.provider &&
+                        c.externalAccountId === account.externalAccountId,
+                );
+                const connection: Connection = existing
+                    ? Object.assign(existing, patch)
+                    : {
+                          id: randomUUID(),
+                          workspaceId,
+                          lastSyncedAt: null,
+                          lastSucceededAt: null,
+                          createdAt: new Date(),
+                          ...patch,
+                      };
+                if (!existing) this.connections.push(connection);
+                if (input.run)
+                    runs.push(
                         this.addRun(
                             workspaceId,
                             connection.id,
                             input.run(account),
-                        );
-                    this.tenancy.append({
-                        ...input.audit,
-                        targetId: connection.id,
-                    });
-                    if (account.kind === 'SALE_SOURCE') {
-                        const workspace =
-                            this.tenancy.workspaces.get(workspaceId);
-                        if (workspace && !workspace.conversionSourceId) {
-                            this.tenancy.patchWorkspace(workspaceId, {
-                                conversionSourceId: connection.id,
-                            });
-                            this.tenancy.append({
-                                ...input.conversionAudit,
-                                after: { connectionId: connection.id },
-                            });
-                        }
+                        ),
+                    );
+                this.tenancy.append({
+                    ...input.audit,
+                    targetId: connection.id,
+                });
+                if (account.kind === 'SALE_SOURCE') {
+                    const workspace = this.tenancy.workspaces.get(workspaceId);
+                    if (workspace && !workspace.conversionSourceId) {
+                        this.tenancy.patchWorkspace(workspaceId, {
+                            conversionSourceId: connection.id,
+                        });
+                        this.tenancy.append({
+                            ...input.conversionAudit,
+                            after: { connectionId: connection.id },
+                        });
                     }
-                    return { ...connection };
-                }),
-            );
+                }
+                return { ...connection };
+            });
+            return this.hooked(input.enqueue, runs).then(() => created);
         },
         transition: (
             workspaceId: string,
             id: string,
-            { from, to, patch, audit, credential, run }: Transition,
+            { from, to, patch, audit, credential, run, enqueue }: Transition,
         ) => {
             const connection = this.connections.find(
                 (c) =>
@@ -179,7 +183,7 @@ export class InMemoryConnections {
                 status: to,
                 ...(created && { credentialId: created.id }),
             });
-            if (run) this.addRun(workspaceId, id, run);
+            const opened = run ? [this.addRun(workspaceId, id, run)] : [];
             const workspace = this.tenancy.workspaces.get(workspaceId);
             if (
                 to === ConnectionStatus.DISCONNECTED &&
@@ -190,21 +194,76 @@ export class InMemoryConnections {
                 });
             }
             if (audit) this.tenancy.append(audit);
-            return Promise.resolve({ ...connection });
+            return this.hooked(enqueue, opened).then(() => ({ ...connection }));
         },
         openRun: (
             workspaceId: string,
             connectionId: string,
             run: RunDraft,
             audit?: AuditDraft,
+            enqueue?: RunEnqueuer,
         ) => {
             const open = this.openRunOf(connectionId);
             if (open) return Promise.resolve({ run: open, created: false });
             if (audit) this.tenancy.append(audit);
-            return Promise.resolve({
-                run: this.addRun(workspaceId, connectionId, run),
+            const opened = this.addRun(workspaceId, connectionId, run);
+            return this.hooked(enqueue, [opened]).then(() => ({
+                run: opened,
                 created: true,
-            });
+            }));
+        },
+        dueForSync: (providers: Connection['provider'][]) =>
+            Promise.resolve(
+                this.connections
+                    .filter(
+                        (c) =>
+                            c.status === ConnectionStatus.HEALTHY &&
+                            providers.includes(c.provider),
+                    )
+                    .map(({ id, workspaceId, timezone, lastSucceededAt }) => ({
+                        id,
+                        workspaceId,
+                        timezone,
+                        lastSucceededAt,
+                    })),
+            ),
+        purgeExpired: (
+            now: Date,
+            auditOf: (connection: Connection) => AuditDraft,
+        ) => {
+            const expired = this.connections.filter(
+                (c) =>
+                    c.status === ConnectionStatus.DISCONNECTED &&
+                    c.purgeAfter !== null &&
+                    c.purgeAfter <= now,
+            );
+            expired.forEach((c) => this.tenancy.append(auditOf(c)));
+            const ids = new Set(expired.map((c) => c.id));
+            const keep = <T>(rows: T[], gone: (row: T) => boolean) =>
+                rows.splice(
+                    0,
+                    rows.length,
+                    ...rows.filter((row) => !gone(row)),
+                );
+            keep(this.connections, (c) => ids.has(c.id));
+            keep(this.runs, (r) => ids.has(r.connectionId));
+            keep(this.campaigns, (c) => ids.has(c.connectionId));
+            keep(this.adGroups, (g) => ids.has(g.connectionId));
+            const adIds = new Set(
+                this.ads
+                    .filter((a) => ids.has(a.connectionId))
+                    .map((a) => a.id),
+            );
+            keep(this.ads, (a) => adIds.has(a.id));
+            keep(this.spend, (s) => adIds.has(s.adId));
+            keep(this.imports, (i) => ids.has(i.connectionId));
+            keep(
+                this.credentials,
+                (k) =>
+                    expired.some((c) => c.credentialId === k.id) &&
+                    !this.connections.some((c) => c.credentialId === k.id),
+            );
+            return Promise.resolve(expired.length);
         },
         lastRun: (connectionId: string, kind: SyncKind) =>
             Promise.resolve(
@@ -408,6 +467,27 @@ export class InMemoryConnections {
                 );
             return Promise.resolve({ campaign, ads });
         },
+        campaignDays: (workspaceId: string, filter: SpendFilter) => {
+            const live = new Set(this.liveAdIds(workspaceId));
+            const rows = new Map<string, CampaignDaySpend>();
+            for (const s of this.spend.filter(
+                (r) => live.has(r.adId) && inRange(r.date, filter),
+            )) {
+                const ad = this.ads.find((a) => a.id === s.adId);
+                const group = this.adGroups.find((g) => g.id === ad?.adGroupId);
+                const day = fromDbDate(s.date);
+                const key = `${group?.campaignId}|${day}|${s.currency}`;
+                const row = rows.get(key) ?? {
+                    campaignId: group?.campaignId ?? '',
+                    day,
+                    currency: s.currency,
+                    spendMinor: 0,
+                };
+                row.spendMinor += Number(s.spendMinor);
+                rows.set(key, row);
+            }
+            return Promise.resolve([...rows.values()]);
+        },
         daily: (workspaceId: string, filter: SpendFilter) => {
             const live = new Set(
                 this.liveAdIds(workspaceId, filter.campaignId),
@@ -443,7 +523,32 @@ export class InMemoryConnections {
                 workspace?.conversionSourceId === connection.id
                     ? { id: workspace.id }
                     : null,
+            dataFrom: this.dataFrom(connection.id),
         };
+    }
+
+    /** Set by the sales fake, which owns sale days. */
+    saleDays: (connectionId: string) => Date[] = () => [];
+
+    private dataFrom(connectionId: string) {
+        const adIds = new Set(
+            this.ads
+                .filter((a) => a.connectionId === connectionId)
+                .map((a) => a.id),
+        );
+        const days = [
+            ...this.spend.filter((s) => adIds.has(s.adId)).map((s) => s.date),
+            ...this.saleDays(connectionId),
+        ]
+            .map(fromDbDate)
+            .sort();
+        return days[0] ?? null;
+    }
+
+    private hooked(enqueue: RunEnqueuer | undefined, runs: SyncRun[]) {
+        return runs.length && enqueue
+            ? enqueue(runs, {} as Prisma.TransactionClient)
+            : Promise.resolve();
     }
 
     private openRunOf(connectionId: string) {
@@ -550,6 +655,8 @@ export class InMemoryConnections {
                 currency: connection.currency,
                 impressions: r.impressions,
                 clicks: r.clicks,
+                claimedConversions: r.claimedConversions ?? 0,
+                claimedRevenueMinor: r.claimedRevenueMinor ?? 0n,
                 provisional:
                     provisionalFrom !== null && r.date >= provisionalFrom,
                 syncRunId,

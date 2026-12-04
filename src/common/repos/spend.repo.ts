@@ -54,6 +54,13 @@ export interface DailySpend extends SpendTotal {
     currency: string;
 }
 
+export interface CampaignDaySpend {
+    campaignId: string;
+    day: string;
+    currency: string;
+    spendMinor: number;
+}
+
 export interface SpendFilter {
     from: string;
     to: string;
@@ -252,6 +259,25 @@ export class SpendRepo {
                     AND s.date BETWEEN ${toDbDate(from)} AND ${toDbDate(to)} ${scope}
                 GROUP BY s.date, s.currency
                 ORDER BY s.date`,
+        );
+    }
+
+    /** Spend per campaign per day, so each day converts at its own rate (A13). */
+    campaignDays(workspaceId: string, { from, to }: SpendFilter) {
+        return repoCall(
+            'Failed to read spend',
+            () =>
+                this.prisma.$queryRaw<CampaignDaySpend[]>`
+                SELECT g."campaignId", to_char(s.date, 'YYYY-MM-DD') AS day, s.currency,
+                    SUM(s."spendMinor")::float8 AS "spendMinor"
+                FROM "SpendDaily" s
+                JOIN "Ad" a ON a.id = s."adId"
+                JOIN "AdGroup" g ON g.id = a."adGroupId"
+                JOIN "Connection" k ON k.id = a."connectionId"
+                WHERE s."workspaceId" = ${workspaceId}
+                    AND k.status <> 'DISCONNECTED'
+                    AND s.date BETWEEN ${toDbDate(from)} AND ${toDbDate(to)}
+                GROUP BY g."campaignId", s.date, s.currency`,
         );
     }
 

@@ -29,7 +29,8 @@ import type { WorkspaceScope } from '@core/workspaces/workspace.types';
 import { ConnectionsService } from './connections.service';
 import {
     CampaignDetailDto,
-    CampaignSpendDto,
+    CampaignPageDto,
+    CampaignsQueryDto,
     ConnectionDto,
     ConversionSourceDto,
     DailySpendDto,
@@ -71,8 +72,11 @@ export class WorkspaceSpendController {
 
     @Get('campaigns')
     @ApiOperation({ summary: 'Campaigns with spend totals for a period' })
-    @ApiEnvelope(CampaignSpendDto, { isArray: true })
-    campaigns(@Scope() scope: WorkspaceScope, @Query() query: SpendQueryDto) {
+    @ApiEnvelope(CampaignPageDto)
+    campaigns(
+        @Scope() scope: WorkspaceScope,
+        @Query() query: CampaignsQueryDto,
+    ) {
         return this.spend.campaigns(scope, query);
     }
 

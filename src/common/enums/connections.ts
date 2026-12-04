@@ -57,6 +57,9 @@ export enum ConnectorErrorCode {
     TRANSIENT = 'TRANSIENT',
 }
 
+/** The sandbox's Retry-After on a RATE_LIMITED fault, short so tests can wait it out. */
+export const SANDBOX_RETRY_AFTER_SECONDS = 1;
+
 export const CONNECTION_NOT_FOUND = 'Connection not found';
 
 export const CAMPAIGN_NOT_FOUND = 'Campaign not found';
@@ -89,6 +92,8 @@ export const IMPORT_CSV_ONLY =
     'Spend files can only be imported to a manual connection';
 
 export const IMPORT_INVALID = 'The file has errors. Nothing was imported';
+
+export const INGEST_SALE_SOURCE_ONLY = 'The ingest API feeds sale sources only';
 
 export const NOT_A_SALE_SOURCE = 'The conversion source must be a sale source';
 

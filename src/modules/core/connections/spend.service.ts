@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
     BadRequestException,
+    Inject,
     ConflictException,
     Injectable,
     NotFoundException,
@@ -24,11 +25,21 @@ import { ConnectionRepo } from '@common/repos/connection.repo';
 import { SpendRepo, type SpendFilter } from '@common/repos/spend.repo';
 import type { AuthUser } from '@common/security';
 import { daysInclusive, isCalendarDay } from '@lib/calendar-day';
+import { decodeOffset, encodeOffset, sortRows } from '@lib/cursor';
 import { AUDIT_ACTIONS, AUDIT_TARGETS } from '@core/audit/audit-actions';
 import { actorOf, AuditService } from '@core/audit/audit.service';
 import type { WorkspaceScope } from '@core/workspaces/workspace.types';
-import type { SpendImportQueryDto, SpendQueryDto } from './dto';
+import type {
+    CampaignsQueryDto,
+    SpendImportQueryDto,
+    SpendQueryDto,
+} from './dto';
 import { toSpendImport } from './mappers';
+import {
+    ATTRIBUTION_QUEUE,
+    type AttributionQueue,
+} from '@core/attribution/attribution.queue';
+import { ReportsService } from '@core/attribution/reports.service';
 import { parseSpendCsv, type CsvIssue } from './spend-csv';
 
 const IMPORTABLE: readonly ConnectionStatus[] = [
@@ -59,6 +70,8 @@ export class SpendService {
         private readonly connections: ConnectionRepo,
         private readonly spend: SpendRepo,
         private readonly audit: AuditService,
+        private readonly reports: ReportsService,
+        @Inject(ATTRIBUTION_QUEUE) private readonly queue: AttributionQueue,
     ) {}
 
     async importFile(
@@ -142,6 +155,9 @@ export class SpendService {
                 },
             }),
         );
+        await this.queue.enqueue([
+            { name: 'attribution.workspace', workspaceId: workspace.id },
+        ]);
         return { ...summary, import: toSpendImport(created) };
     }
 
@@ -154,8 +170,50 @@ export class SpendService {
         );
     }
 
-    campaigns({ workspace }: WorkspaceScope, query: SpendQueryDto) {
-        return this.spend.campaigns(workspace.id, this.filter(query));
+    async campaigns({ workspace }: WorkspaceScope, query: CampaignsQueryDto) {
+        const range = this.filter(query);
+        const model = query.model ?? workspace.defaultModel;
+        const currencies = new Map<string, string>();
+        const [rows, credit, totals] = await Promise.all([
+            this.spend.campaigns(workspace.id, range).then((found) => {
+                found.forEach((c) => currencies.set(c.id, c.currency));
+                return found;
+            }),
+            this.reports.creditByCampaign(workspace, range, model, (id) =>
+                currencies.get(id),
+            ),
+            this.reports.campaignTotals(workspace, range, model),
+        ]);
+        const items = rows
+            .map((row) => {
+                const found = credit?.get(row.id);
+                const creditedRevenueMinor = !credit
+                    ? null
+                    : found === undefined
+                      ? 0
+                      : found;
+                return {
+                    ...row,
+                    creditedRevenueMinor,
+                    returnRatio:
+                        creditedRevenueMinor === null || row.spendMinor === 0
+                            ? null
+                            : creditedRevenueMinor / row.spendMinor,
+                };
+            })
+            .sort(sortRows(query.sort, query.dir));
+        const offset = decodeOffset(query.cursor);
+        const next = offset + query.limit;
+        return {
+            items: items.slice(offset, next),
+            total: items.length,
+            nextCursor: next < items.length ? encodeOffset(next) : null,
+            totals: {
+                ...totals,
+                impressions: rows.reduce((sum, r) => sum + r.impressions, 0),
+                clicks: rows.reduce((sum, r) => sum + r.clicks, 0),
+            },
+        };
     }
 
     async campaign(

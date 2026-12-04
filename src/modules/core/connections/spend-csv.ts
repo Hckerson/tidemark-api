@@ -4,6 +4,7 @@ import {
     CSV_MAX_ROWS,
 } from '@common/enums/connections';
 import { isCalendarDay } from '@lib/calendar-day';
+import { currencyExponent } from '@lib/currency';
 import type { AdGroupNode, CampaignNode, SpendRow } from './connector.port';
 
 export interface CsvIssue {
@@ -87,11 +88,7 @@ export const records = (text: string): CsvRecord[] | CsvIssue => {
     return out.filter((r) => r.cells.some((c) => c.trim() !== ''));
 };
 
-export const currencyExponent = (currency: string): number =>
-    new Intl.NumberFormat('en', {
-        style: 'currency',
-        currency,
-    }).resolvedOptions().maximumFractionDigits ?? 2;
+export { currencyExponent };
 
 export const toMinor = (value: string, exponent: number): bigint | null => {
     const match = AMOUNT.exec(value);
@@ -172,18 +169,29 @@ export const parseSpendCsv = (
                 'spend',
                 `Use a plain amount with up to ${exponent} decimal places`,
             );
-        for (const column of ['impressions', 'clicks', 'conversions'] as const) {
+        for (const column of [
+            'impressions',
+            'clicks',
+            'conversions',
+        ] as const) {
             if (row[column] && !COUNT.test(row[column]))
                 issue(line, column, 'Use a whole number');
         }
-        const claimedRevenueMinor = toMinor(row.conversion_value || '0', exponent);
+        const claimedRevenueMinor = toMinor(
+            row.conversion_value || '0',
+            exponent,
+        );
         if (claimedRevenueMinor === null)
             issue(
                 line,
                 'conversion_value',
                 `Use a plain amount with up to ${exponent} decimal places`,
             );
-        if (!isCalendarDay(date) || spendMinor === null || claimedRevenueMinor === null)
+        if (
+            !isCalendarDay(date) ||
+            spendMinor === null ||
+            claimedRevenueMinor === null
+        )
             continue;
 
         const campaignKey = keyOf(row.campaign_id, row.campaign_name as string);

@@ -8,6 +8,7 @@ import {
 } from 'generated/prisma/enums';
 import {
     ConnectorErrorCode,
+    SANDBOX_RETRY_AFTER_SECONDS,
     HISTORY_WINDOW_DAYS,
 } from '@common/enums/connections';
 import { addDays, daysInclusive } from '@lib/calendar-day';
@@ -189,7 +190,14 @@ export class SandboxConnector implements Connector {
         const fault = this.faults.get(accountId);
         if (fault) {
             this.faults.delete(accountId);
-            return Promise.reject(new ConnectorError(fault));
+            return Promise.reject(
+                new ConnectorError(
+                    fault,
+                    fault === ConnectorErrorCode.RATE_LIMITED
+                        ? SANDBOX_RETRY_AFTER_SECONDS
+                        : undefined,
+                ),
+            );
         }
         return Promise.resolve(run());
     }
@@ -203,6 +211,18 @@ export class CsvConnector implements Connector {
     readonly channel = null;
     readonly consent = 'NONE';
     readonly label = 'Upload a file';
+    readonly requiredScopes = [];
+    readonly supportsPkce = false;
+    readonly maxBackfillDays = HISTORY_WINDOW_DAYS;
+}
+
+@Injectable()
+export class IngestConnector implements Connector {
+    readonly provider = ConnectionProvider.INGEST_API;
+    readonly kinds = [ConnectionKind.SALE_SOURCE];
+    readonly channel = null;
+    readonly consent = 'NONE';
+    readonly label = 'Send orders from your systems';
     readonly requiredScopes = [];
     readonly supportsPkce = false;
     readonly maxBackfillDays = HISTORY_WINDOW_DAYS;
