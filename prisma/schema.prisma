@@ -41,6 +41,8 @@ enum AuditActorKind {
   SUPPORT
   PLATFORM_ADMIN
   ANONYMOUS
+  /// A scheduled job changing tenant data, such as the purge
+  SYSTEM
 }
 
 enum ConnectionKind {
@@ -572,4 +574,18 @@ model IngestKey {
   revokedAt    DateTime?
 
   @@index([connectionId])
+}
+
+/// Daily reference rates copied from the rate provider (decision 9); reads use these rows and never call the provider
+model FxRate {
+  id         String   @id @default(uuid())
+  provider   String
+  base       String
+  quote      String
+  rate       Decimal  @db.Decimal(24, 12)
+  observedOn DateTime @db.Date
+  fetchedAt  DateTime @default(now())
+
+  @@unique([provider, base, quote, observedOn])
+  @@index([base, quote, observedOn])
 }
