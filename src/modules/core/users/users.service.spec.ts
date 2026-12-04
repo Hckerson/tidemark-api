@@ -1,3 +1,4 @@
+import { SortDir } from '@common/enums/page';
 import { Test } from '@nestjs/testing';
 import {
     ConflictException,
@@ -111,13 +112,36 @@ describe('UsersService.findAll', () => {
         const findMany = jest.fn().mockResolvedValue([]);
         const service = await serviceWith({ findMany });
 
-        await service.findAll({ limit: 5, offset: 10 });
+        await service.findAll({
+            limit: 5,
+            offset: 10,
+            sort: 'createdAt',
+            dir: SortDir.ASC,
+        });
 
         expect(findMany).toHaveBeenCalledWith(
             expect.objectContaining({
                 take: 5,
                 skip: 10,
                 orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            }),
+        );
+    });
+
+    it('sorts by the requested column and breaks ties on id the same way', async () => {
+        const findMany = jest.fn().mockResolvedValue([]);
+        const service = await serviceWith({ findMany });
+
+        await service.findAll({
+            limit: 5,
+            offset: 0,
+            sort: 'fullName',
+            dir: SortDir.DESC,
+        });
+
+        expect(findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                orderBy: [{ fullName: 'desc' }, { id: 'desc' }],
             }),
         );
     });

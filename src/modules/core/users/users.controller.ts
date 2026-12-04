@@ -1,6 +1,11 @@
 import { UsersService } from './users.service';
 import { UserRole } from 'generated/prisma/enums';
-import { CreateUserDto, UpdateUserDto, UserResponseDto } from './dto';
+import {
+    CreateUserDto,
+    UpdateUserDto,
+    UserResponseDto,
+    UsersQueryDto,
+} from './dto';
 import {
     CurrentUser,
     JwtAuthGuard,
@@ -9,7 +14,6 @@ import {
     type AuthUser,
 } from '@common/security';
 import { ApiEnvelope } from '@common/decorators/api-envelope.decorator';
-import { PageQueryDto } from '@common/dto';
 import { uuidPipe } from '@common/pipes/uuid.pipe';
 import {
     ADMIN_ONLY_FIELDS,
@@ -59,7 +63,7 @@ export class UsersController {
     @UseGuards(JwtAuthGuard, RolesGuard)
     @ApiOperation({ summary: 'Get all users (Admin only)' })
     @ApiEnvelope(UserResponseDto, { isArray: true })
-    findAll(@Query() page: PageQueryDto) {
+    findAll(@Query() page: UsersQueryDto) {
         return this.usersService.findAll(page);
     }
 

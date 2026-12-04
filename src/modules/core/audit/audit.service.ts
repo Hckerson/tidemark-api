@@ -6,9 +6,13 @@ import {
     type AuditEvent,
 } from 'generated/prisma/client';
 import { AuditRepo, type AuditDraft } from '@common/repos/audit.repo';
-import type { PageQueryDto } from '@common/dto';
+import type { AuditQueryDto } from './dto/audit-query.dto';
 import type { AuthUser } from '@common/security';
-import type { AuditAction, AuditTarget } from './audit-actions';
+import {
+    ACTOR_LABELS,
+    type AuditAction,
+    type AuditTarget,
+} from './audit-actions';
 
 export interface AuditActor {
     id: string | null;
@@ -41,6 +45,12 @@ export const ANONYMOUS_ACTOR: AuditActor = {
     kind: AuditActorKind.ANONYMOUS,
 };
 
+/** A scheduled job changing tenant data. */
+export const SYSTEM_ACTOR: AuditActor = {
+    id: null,
+    kind: AuditActorKind.SYSTEM,
+};
+
 @Injectable()
 export class AuditService {
     constructor(private readonly audit: AuditRepo) {}
@@ -71,11 +81,21 @@ export class AuditService {
         await this.audit.append(this.draft(entry));
     }
 
-    list(workspaceId: string, page: PageQueryDto): Promise<AuditEvent[]> {
-        return this.audit.listForWorkspace(
-            workspaceId,
-            page.limit,
-            page.offset,
+    async list(workspaceId: string, page: AuditQueryDto) {
+        const events = await this.audit.listForWorkspace(workspaceId, page);
+        const names = await this.audit.actorNames(
+            events.flatMap((e) => (e.actorId ? [e.actorId] : [])),
         );
+        return events.map((event) => ({
+            ...event,
+            actorLabel: this.labelOf(event, names),
+        }));
+    }
+
+    private labelOf(event: AuditEvent, names: Map<string, string>): string {
+        if (event.actorKind === AuditActorKind.USER) {
+            return names.get(event.actorId ?? '') ?? ACTOR_LABELS.FORMER_USER;
+        }
+        return ACTOR_LABELS[event.actorKind];
     }
 }

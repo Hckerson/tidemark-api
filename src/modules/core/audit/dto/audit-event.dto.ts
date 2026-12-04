@@ -11,6 +11,12 @@ export class AuditEventDto {
     @ApiProperty({ enum: AuditActorKind })
     actorKind: AuditActorKind;
 
+    @ApiProperty({
+        example: 'Tidemark (scheduled job)',
+        description: "The member's name, or who acted when it was not a member",
+    })
+    actorLabel: string;
+
     @ApiProperty({ example: 'member.role_changed' })
     action: string;
 

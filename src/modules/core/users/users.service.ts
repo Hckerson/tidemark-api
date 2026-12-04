@@ -8,7 +8,7 @@ import { UserRepo } from '@common/repos/user.repo';
 import { CacheService } from '@common/cache/cache.service';
 import { STATS_CACHE_VERSION_KEY } from '@common/enums/cache';
 import { RepoError } from '@common/errors/repo.error';
-import { PageQueryDto } from '@common/dto';
+import type { UsersQueryDto } from './dto';
 import {
     ADMIN_ONLY_FIELDS,
     OWN_PROFILE_ONLY,
@@ -68,10 +68,10 @@ export class UsersService {
         return created;
     }
 
-    async findAll(page: PageQueryDto): Promise<UserResponse[]> {
+    async findAll(page: UsersQueryDto): Promise<UserResponse[]> {
         return this.userRepo.findMany({
             select: userSelect,
-            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            orderBy: [{ [page.sort]: page.dir }, { id: page.dir }],
             take: page.limit,
             skip: page.offset,
         });
